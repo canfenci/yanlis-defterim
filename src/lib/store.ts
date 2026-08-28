@@ -24,6 +24,7 @@ function seedId(): string {
 function seed(): WrongQuestion[] {
   const now = Date.now();
   const base = {
+    exam: "yks" as const,
     attempts: 0,
     activity: [] as number[],
   };
@@ -192,6 +193,117 @@ function seed(): WrongQuestion[] {
       attempts: 3,
       activity: [at(7, 19), at(5, 19), at(4, 18)],
     },
+    /* ---------- LGS örnekleri ---------- */
+    {
+      ...base,
+      id: seedId(),
+      exam: "lgs",
+      subject: "fen",
+      topic: "Elektrik Devreleri",
+      source: "LGS Deneme 3",
+      text: "Özdeş iki ampulün seri bağlandığı devrede ampullerden biri soketinden çıkarılırsa diğer ampulün parlaklığı nasıl değişir?",
+      reason: "kavram",
+      difficulty: 2,
+      note: "Seri devrede bir ampul çıkınca devre AÇILIR — diğer ampul de söner, parlaklık sıfır olur. 'Parlaklık artar' tuzağı paralel devre içindir!",
+      status: "tekrar",
+      createdAt: at(2, 10),
+      reviewAt: now - 3 * 3600_000,
+      attempts: 1,
+      activity: [at(1, 19)],
+    },
+    {
+      ...base,
+      id: seedId(),
+      exam: "lgs",
+      subject: "fen",
+      topic: "Işığın Kırılması",
+      source: "Fen konu tarama",
+      text: "Su dolu bardağa konan kalem neden kırık görünür? Ortam değişiminde ışığın hızı ve doğrultusu nasıl değişir?",
+      reason: "bilgi",
+      difficulty: 1,
+      note: "Işık çok yoğun → az yoğun ortama geçerken normale yaklaşır, az yoğundan çok yoğuna geçerken normalden uzaklaşır. Hız artar. Şekil çiz: gelen ışın, normal, kırılan ışın.",
+      status: "ogrenildi",
+      createdAt: at(6, 14),
+      masteredAt: at(2, 20),
+      attempts: 1,
+      activity: [at(2, 20)],
+    },
+    {
+      ...base,
+      id: seedId(),
+      exam: "lgs",
+      subject: "ink",
+      topic: "Kurtuluş Savaşı — Tekâlif-i Milliye",
+      source: "İnkılap fasikül 2",
+      text: "Tekâlif-i Milliye emirlerinin amaçları nelerdir? Hangi savaştan önce yayımlanmıştır?",
+      reason: "bilgi",
+      difficulty: 2,
+      note: "Sakarya Meydan Muharebesi öncesi ordunun ihtiyaçlarını halktan karşılamak için (Ağustos 1921). 'Millî dayanışma + topyekûn savaş' anahtar kavramları.",
+      status: "yeni",
+      createdAt: at(3, 15),
+    },
+    {
+      ...base,
+      id: seedId(),
+      exam: "lgs",
+      subject: "tur",
+      topic: "Sözel Mantık",
+      source: "LGS Türkçe deneme 5",
+      text: "Tablo sorusunda Ayşe, Burak ve Cem'in oturduğu sıralar veriliyor; 'Burak pencere kenarında değildir' koşulunu gözden kaçırdım.",
+      reason: "okuma",
+      difficulty: 3,
+      note: "Olumsuz koşulları ('değildir', 'olamaz') daire içine al, her adımı tabloya işlemeden eleme yapma. En çok çeldirici bu soru tipinde çıkıyor.",
+      status: "tekrar",
+      createdAt: at(1, 16),
+      reviewAt: now + 4 * DAY,
+      attempts: 1,
+      activity: [at(0, 8)],
+    },
+    {
+      ...base,
+      id: seedId(),
+      exam: "lgs",
+      subject: "mat",
+      topic: "Olasılık",
+      source: "LGS Deneme 2",
+      text: "Bir torbada 4 mavi, 6 kırmızı top var. Geri atılmadan ardışık iki top çekildiğinde ikisinin de mavi olma olasılığı kaçtır?",
+      reason: "islem",
+      difficulty: 2,
+      note: "P = (4/10) · (3/9) = 12/90 = 2/15. İkinci çekişte pay ve payda 1 azalır — geri atılmadığını oku!",
+      status: "yeni",
+      createdAt: at(0, 11),
+    },
+    {
+      ...base,
+      id: seedId(),
+      exam: "lgs",
+      subject: "din",
+      topic: "Zekât ve Sadaka",
+      source: "Din kültürü deneme 1",
+      text: "Zekât ile sadakayı miktar, zaman ve verilecek kişiler bakımından karşılaştırınız.",
+      reason: "dikkat",
+      difficulty: 1,
+      note: "Zekât: farz, nisap şartı var, belirli oran (%2,5), yılda bir. Sadaka: gönüllü, miktar/zaman serbest, herkese verilebilir. Tablo olarak ezberle.",
+      status: "ogrenildi",
+      createdAt: at(7, 13),
+      masteredAt: at(4, 17),
+      attempts: 1,
+      activity: [at(4, 17)],
+    },
+    {
+      ...base,
+      id: seedId(),
+      exam: "lgs",
+      subject: "ing",
+      topic: "Comparatives",
+      source: "İngilizce ünite testi 4",
+      text: "Fill in: 'This test is ___ than the previous one.' (easy) — 'more easier' yazdım, yanlış.",
+      reason: "bilgi",
+      difficulty: 1,
+      note: "Kısa sıfatlarda '-er' yeter: easier. 'more + -er' ikili karşılaştırma hatası. Uzun sıfatlarda more difficult gibi 'more' kullanılır.",
+      status: "yeni",
+      createdAt: at(4, 9),
+    },
   ];
 }
 
@@ -200,7 +312,10 @@ function load(): WrongQuestion[] {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as WrongQuestion[];
-      if (Array.isArray(parsed)) return parsed;
+      if (Array.isArray(parsed)) {
+        // Eski sürümden gelen kayıtlara sınav alanı ekle
+        return parsed.map((q) => ({ ...q, exam: q.exam ?? "yks" }));
+      }
     }
   } catch {
     /* bozuk veri — tohumla */

@@ -99,6 +99,16 @@ export default function QuestionCard({
             <span className="text-[11px] px-2 py-0.5 rounded font-semibold" style={{ color: subj.color, background: `${subj.color}1a`, border: `1px solid ${subj.color}40` }}>
               {subj.label}
             </span>
+            <span
+              className={`font-mono text-[10px] font-bold tracking-[0.12em] px-1.5 py-0.5 rounded border ${
+                q.exam === "lgs"
+                  ? "border-ink/50 text-ink bg-hl/60"
+                  : "border-ink/25 text-soft bg-white/60"
+              }`}
+              title={q.exam === "lgs" ? "LGS sorusu" : "YKS sorusu"}
+            >
+              {q.exam === "lgs" ? "LGS" : "YKS"}
+            </span>
             <span className="hl-chip text-[11px] px-2 py-0.5 rounded font-medium text-ink/80 -rotate-1">
               {reasonOf(q.reason)}
             </span>

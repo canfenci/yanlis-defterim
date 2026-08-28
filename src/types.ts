@@ -1,7 +1,9 @@
 export type Status = "yeni" | "tekrar" | "ogrenildi";
+export type ExamTrack = "lgs" | "yks";
 
 export interface WrongQuestion {
   id: string;
+  exam: ExamTrack;
   text: string;
   image?: string;
   subject: string;
@@ -22,19 +24,36 @@ export interface SubjectDef {
   key: string;
   label: string;
   color: string;
+  exams: ExamTrack[];
 }
 
 export const SUBJECTS: SubjectDef[] = [
-  { key: "mat", label: "Matematik", color: "#2e5be3" },
-  { key: "fiz", label: "Fizik", color: "#0e8a7d" },
-  { key: "kim", label: "Kimya", color: "#dd7f06" },
-  { key: "biy", label: "Biyoloji", color: "#3b9a46" },
-  { key: "tur", label: "Türkçe", color: "#d2407a" },
-  { key: "tar", label: "Tarih", color: "#a66400" },
-  { key: "cog", label: "Coğrafya", color: "#2e9bb5" },
-  { key: "ing", label: "İngilizce", color: "#6741d9" },
-  { key: "fel", label: "Felsefe", color: "#862e9c" },
+  { key: "mat", label: "Matematik", color: "#2e5be3", exams: ["lgs", "yks"] },
+  { key: "tur", label: "Türkçe", color: "#d2407a", exams: ["lgs", "yks"] },
+  { key: "ing", label: "İngilizce", color: "#6741d9", exams: ["lgs", "yks"] },
+  { key: "din", label: "Din Kültürü", color: "#3d5a9e", exams: ["lgs", "yks"] },
+  { key: "fen", label: "Fen Bilimleri", color: "#5d8f2f", exams: ["lgs"] },
+  { key: "ink", label: "İnkılap Tarihi", color: "#b0413e", exams: ["lgs"] },
+  { key: "fiz", label: "Fizik", color: "#0e8a7d", exams: ["yks"] },
+  { key: "kim", label: "Kimya", color: "#dd7f06", exams: ["yks"] },
+  { key: "biy", label: "Biyoloji", color: "#3b9a46", exams: ["yks"] },
+  { key: "tar", label: "Tarih", color: "#a66400", exams: ["yks"] },
+  { key: "cog", label: "Coğrafya", color: "#2e9bb5", exams: ["yks"] },
+  { key: "fel", label: "Felsefe", color: "#862e9c", exams: ["yks"] },
 ];
+
+export const EXAMS: { key: ExamTrack; label: string; hint: string }[] = [
+  { key: "lgs", label: "LGS", hint: "8. sınıf" },
+  { key: "yks", label: "YKS", hint: "TYT · AYT" },
+];
+
+export function subjectsFor(track: ExamTrack | "all"): SubjectDef[] {
+  return track === "all" ? SUBJECTS : SUBJECTS.filter((s) => s.exams.includes(track));
+}
+
+export function examLabel(track: ExamTrack): string {
+  return track === "lgs" ? "LGS" : "YKS";
+}
 
 export const REASONS: { key: string; label: string }[] = [
   { key: "islem", label: "İşlem hatası" },

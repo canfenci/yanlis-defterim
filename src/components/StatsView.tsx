@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   REASONS,
+  SUBJECTS,
+  ExamTrack,
   subjectOf,
   calcStreak,
   startOfDay,
@@ -36,14 +38,17 @@ export default function StatsView({ store }: Props) {
   const totalAnim = useCountUp(total);
   const masteredAnim = useCountUp(mastered);
 
-  const bySubject = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const q of questions) map.set(q.subject, (map.get(q.subject) ?? 0) + 1);
-    return [...map.entries()]
-      .map(([key, count]) => ({ def: subjectOf(key), count }))
-      .sort((a, b) => b.count - a.count);
+  const byTrack = useMemo(() => {
+    const countMap = new Map<string, number>();
+    for (const q of questions) countMap.set(q.subject, (countMap.get(q.subject) ?? 0) + 1);
+    return (["lgs", "yks"] as ExamTrack[]).map((track) => {
+      const rows = SUBJECTS.filter((s) => s.exams.includes(track))
+        .map((def) => ({ def, count: countMap.get(def.key) ?? 0 }))
+        .filter((r) => r.count > 0)
+        .sort((a, b) => b.count - a.count);
+      return { track, rows, total: rows.reduce((a, r) => a + r.count, 0) };
+    });
   }, [questions]);
-  const maxSubject = Math.max(1, ...bySubject.map((s) => s.count));
 
   const byReason = useMemo(() => {
     const map = new Map<string, number>();
@@ -133,7 +138,7 @@ export default function StatsView({ store }: Props) {
           </div>
         </Reveal>
 
-        {/* Derse göre */}
+        {/* Derse göre — LGS + YKS */}
         <Reveal delay={90} className="lg:col-span-3">
           <div className="paper-card rounded-2xl p-6 h-full">
             <div className="flex items-baseline justify-between">
@@ -142,31 +147,57 @@ export default function StatsView({ store }: Props) {
               </p>
               <p className="font-mono text-[11px] text-faint">en çok → en az</p>
             </div>
-            <div className="mt-5 space-y-4">
-              {bySubject.map((s, i) => (
-                <div key={s.def.key}>
-                  <div className="flex items-baseline justify-between mb-1">
-                    <span className="text-[14px] font-semibold flex items-center gap-2">
-                      <span className="inline-block w-2 h-2 rounded-full" style={{ background: s.def.color }} />
-                      {s.def.label}
-                      {i === 0 && (
-                        <span className="stamp text-pen" style={{ fontSize: 9 }}>zayıf halka</span>
-                      )}
-                    </span>
-                    <span className="font-display font-extrabold text-lg tabular-nums">{s.count}</span>
+            <div className="mt-5 grid sm:grid-cols-2 gap-x-8 gap-y-7">
+              {byTrack.map(({ track, rows, total: trackTotal }) => {
+                const meta =
+                  track === "lgs"
+                    ? { label: "LGS", hint: "8. sınıf", cls: "text-ink bg-hl/70 border-hl-deep/40" }
+                    : { label: "YKS", hint: "TYT · AYT", cls: "text-pen bg-pen-tint border-pen/30" };
+                const max = Math.max(1, ...rows.map((r) => r.count));
+                return (
+                  <div key={track}>
+                    <div className="flex items-center gap-2 mb-3.5">
+                      <span className={`font-display font-extrabold text-[13px] px-2 py-0.5 rounded-md border ${meta.cls}`}>
+                        {meta.label}
+                      </span>
+                      <span className="font-mono text-[10px] uppercase tracking-wider text-faint">{meta.hint}</span>
+                      <span className="ml-auto font-mono text-[11px] text-faint">{trackTotal} soru</span>
+                    </div>
+                    {rows.length === 0 ? (
+                      <p className="text-[12px] text-faint border border-dashed border-ink/15 rounded-lg px-3 py-5 text-center">
+                        Bu sınavdan henüz yanlış işlenmedi.
+                      </p>
+                    ) : (
+                      <div className="space-y-3.5">
+                        {rows.map((s, i) => (
+                          <div key={s.def.key}>
+                            <div className="flex items-baseline justify-between mb-1">
+                              <span className="text-[13px] font-semibold flex items-center gap-2">
+                                <span className="inline-block w-2 h-2 rounded-full" style={{ background: s.def.color }} />
+                                {s.def.label}
+                                {i === 0 && (
+                                  <span className="stamp text-pen" style={{ fontSize: 9 }}>zayıf halka</span>
+                                )}
+                              </span>
+                              <span className="font-display font-extrabold text-base tabular-nums">{s.count}</span>
+                            </div>
+                            <div className="h-2.5 rounded-full bg-ink/8 overflow-hidden">
+                              <div
+                                className="h-full rounded-full"
+                                style={{
+                                  width: mounted ? `${(s.count / max) * 100}%` : "0%",
+                                  background: s.def.color,
+                                  transition: `width .9s cubic-bezier(.22,1,.36,1) ${i * 70}ms`,
+                                }}
+                              />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                  <div className="h-3 rounded-full bg-ink/8 overflow-hidden">
-                    <div
-                      className="h-full rounded-full"
-                      style={{
-                        width: mounted ? `${(s.count / maxSubject) * 100}%` : "0%",
-                        background: s.def.color,
-                        transition: `width .9s cubic-bezier(.22,1,.36,1) ${i * 70}ms`,
-                      }}
-                    />
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </Reveal>

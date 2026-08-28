@@ -1,5 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
-import { WrongQuestion, SUBJECTS, REASONS, DIFFICULTIES } from "../types";
+import {
+  WrongQuestion,
+  REASONS,
+  DIFFICULTIES,
+  ExamTrack,
+  EXAMS,
+  subjectsFor,
+} from "../types";
 import { fileToDataUrl } from "../lib/img";
 import { NewQuestion } from "../lib/store";
 import { Modal, useToast } from "./ui";
@@ -26,9 +33,15 @@ export default function AddSheet({ open, initial, onClose, onSave }: Props) {
   const [busyImg, setBusyImg] = useState(false);
   const [errors, setErrors] = useState<{ subject?: boolean; content?: boolean }>({});
   const [dragOver, setDragOver] = useState(false);
+  const [exam, setExam] = useState<ExamTrack>(
+    () => (localStorage.getItem("yanlis-defteri:exam") as ExamTrack) || "yks"
+  );
 
   useEffect(() => {
     if (open) {
+      setExam(
+        initial?.exam ?? ((localStorage.getItem("yanlis-defteri:exam") as ExamTrack) || "yks")
+      );
       setSubject(initial?.subject ?? "");
       setTopic(initial?.topic ?? "");
       setSource(initial?.source ?? "");
@@ -75,8 +88,14 @@ export default function AddSheet({ open, initial, onClose, onSave }: Props) {
       );
       return;
     }
+    try {
+      localStorage.setItem("yanlis-defteri:exam", exam);
+    } catch {
+      /* yoksay */
+    }
     onSave(
       {
+        exam,
         subject,
         topic: topic.trim(),
         source: source.trim(),
@@ -188,11 +207,39 @@ export default function AddSheet({ open, initial, onClose, onSave }: Props) {
           />
         </div>
 
+        {/* Sınav */}
+        <div>
+          <Label text="Sınav" />
+          <div className="inline-flex rounded-xl border border-ink/15 overflow-hidden bg-white/60">
+            {EXAMS.map((x, i) => {
+              const active = exam === x.key;
+              return (
+                <button
+                  key={x.key}
+                  onClick={() => {
+                    setExam(x.key);
+                    const stillValid = subjectsFor(x.key).some((s) => s.key === subject);
+                    if (!stillValid) setSubject("");
+                  }}
+                  className={`btn-press px-4 py-2 text-[13px] font-semibold transition-colors text-left ${
+                    i > 0 ? "border-l border-ink/10" : ""
+                  } ${active ? "bg-ink text-paper" : "text-soft hover:bg-ink/5"}`}
+                >
+                  <span className="font-display font-bold text-[15px]">{x.label}</span>
+                  <span className={`ml-1.5 font-mono text-[10px] uppercase tracking-wider ${active ? "text-paper/60" : "text-faint"}`}>
+                    {x.hint}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         {/* Ders */}
         <div>
           <Label text="Ders" error={errors.subject} />
           <div className={`grid grid-cols-3 gap-2 ${errors.subject ? "anim-shake" : ""}`}>
-            {SUBJECTS.map((s) => {
+            {subjectsFor(exam).map((s) => {
               const active = subject === s.key;
               return (
                 <button

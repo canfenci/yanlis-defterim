@@ -2,7 +2,8 @@ import React, { useMemo, useState } from "react";
 import {
   WrongQuestion,
   Status,
-  SUBJECTS,
+  ExamTrack,
+  subjectsFor,
   subjectOf,
   calcStreak,
   isDue,
@@ -33,17 +34,24 @@ export default function NotebookView({ store, onAdd, onEdit, onOpenImage }: Prop
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("hepsi");
   const [subjectFilter, setSubjectFilter] = useState<string>("all");
+  const [examFilter, setExamFilter] = useState<ExamTrack | "all">("all");
   const [showMastered, setShowMastered] = useState(false);
 
   const { questions } = store;
 
-  const pending = useMemo(() => questions.filter((q) => q.status !== "ogrenildi"), [questions]);
-  const mastered = useMemo(() => questions.filter((q) => q.status === "ogrenildi"), [questions]);
+  const inTrack = useMemo(
+    () => questions.filter((q) => examFilter === "all" || q.exam === examFilter),
+    [questions, examFilter]
+  );
+  const pending = useMemo(() => inTrack.filter((q) => q.status !== "ogrenildi"), [inTrack]);
+  const mastered = useMemo(() => inTrack.filter((q) => q.status === "ogrenildi"), [inTrack]);
+  const totalPending = useMemo(() => questions.filter((q) => q.status !== "ogrenildi").length, [questions]);
+  const totalMastered = useMemo(() => questions.filter((q) => q.status === "ogrenildi").length, [questions]);
   const streak = useMemo(() => calcStreak(questions), [questions]);
   const dueCount = useMemo(() => questions.filter((q) => isDue(q)).length, [questions]);
 
-  const nPending = useCountUp(pending.length);
-  const nMastered = useCountUp(mastered.length);
+  const nPending = useCountUp(totalPending);
+  const nMastered = useCountUp(totalMastered);
   const nStreak = useCountUp(streak);
 
   const todayLine = useMemo(
@@ -58,6 +66,10 @@ export default function NotebookView({ store, onAdd, onEdit, onOpenImage }: Prop
 
   const tytDays = useMemo(() => {
     const target = new Date("2026-06-20T09:00:00");
+    return Math.max(0, Math.ceil((target.getTime() - Date.now()) / 86_400_000));
+  }, []);
+  const lgsDays = useMemo(() => {
+    const target = new Date("2026-06-07T09:30:00");
     return Math.max(0, Math.ceil((target.getTime() - Date.now()) / 86_400_000));
   }, []);
 
@@ -93,9 +105,9 @@ export default function NotebookView({ store, onAdd, onEdit, onOpenImage }: Prop
 
   const subjectCounts = useMemo(() => {
     const m = new Map<string, number>();
-    for (const q of questions) m.set(q.subject, (m.get(q.subject) ?? 0) + 1);
+    for (const q of inTrack) m.set(q.subject, (m.get(q.subject) ?? 0) + 1);
     return m;
-  }, [questions]);
+  }, [inTrack]);
 
   const handleMaster = (id: string) => {
     store.masterQuestion(id);
@@ -116,9 +128,9 @@ export default function NotebookView({ store, onAdd, onEdit, onOpenImage }: Prop
   };
 
   const statusTabs: { key: StatusFilter; label: string; count: number }[] = [
-    { key: "hepsi", label: "Hepsi", count: questions.length },
-    { key: "yeni", label: "Yeni", count: questions.filter((q) => q.status === "yeni").length },
-    { key: "tekrar", label: "Tekrarda", count: questions.filter((q) => q.status === "tekrar").length },
+    { key: "hepsi", label: "Hepsi", count: inTrack.length },
+    { key: "yeni", label: "Yeni", count: inTrack.filter((q) => q.status === "yeni").length },
+    { key: "tekrar", label: "Tekrarda", count: inTrack.filter((q) => q.status === "tekrar").length },
     { key: "ogrenildi", label: "Öğrenildi", count: mastered.length },
   ];
 
@@ -130,7 +142,24 @@ export default function NotebookView({ store, onAdd, onEdit, onOpenImage }: Prop
       <header className="anim-rise">
         <div className="flex items-center gap-3 flex-wrap">
           <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-soft">{todayLine}</p>
-          <span className="stamp text-pen border-2">{tytDays > 0 ? `TYT 2026 • ${tytDays} gün kaldı` : "YKS dönemi"}</span>
+          <button
+            onClick={() => setExamFilter(examFilter === "lgs" ? "all" : "lgs")}
+            className={`stamp border-2 transition-all btn-press ${
+              examFilter === "lgs" ? "text-ink bg-hl/70 rotate-0 scale-105" : "text-ink/70 hover:text-ink"
+            }`}
+            title="LGS sorularını filtrele"
+          >
+            LGS 2026 • {lgsDays} gün
+          </button>
+          <button
+            onClick={() => setExamFilter(examFilter === "yks" ? "all" : "yks")}
+            className={`stamp border-2 transition-all btn-press ${
+              examFilter === "yks" ? "text-pen bg-pen-tint rotate-0 scale-105" : "text-pen/80 hover:text-pen"
+            }`}
+            title="YKS sorularını filtrele"
+          >
+            TYT 2026 • {tytDays} gün
+          </button>
         </div>
         <h1 className="mt-2 font-display font-extrabold text-[clamp(2rem,6vw,3.4rem)] leading-[1.05] tracking-tight">
           Yanlış{" "}
@@ -142,7 +171,8 @@ export default function NotebookView({ store, onAdd, onEdit, onOpenImage }: Prop
           </span>
         </h1>
         <p className="mt-3 text-soft text-[15px] max-w-lg leading-relaxed">
-          Yanlışını bil, doğrun artsın. Soruyu işle, nedenini dürüstçe yaz — tekrar modu gerisini halleder.
+          Yanlışını bil, doğrun artsın. <strong className="text-ink">LGS</strong> ya da{" "}
+          <strong className="text-ink">YKS</strong> — soruyu işle, nedenini dürüstçe yaz; tekrar modu gerisini halleder.
         </p>
 
         {/* Canlı sayaçlar */}
@@ -197,6 +227,38 @@ export default function NotebookView({ store, onAdd, onEdit, onOpenImage }: Prop
         </div>
 
         <div className="mt-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <div className="flex rounded-xl border-2 border-ink/60 bg-card p-0.5 shrink-0">
+            {([
+              { key: "all" as const, label: "Tümü" },
+              { key: "lgs" as const, label: "LGS" },
+              { key: "yks" as const, label: "YKS" },
+            ]).map((t) => (
+              <button
+                key={t.key}
+                onClick={() => {
+                  setExamFilter(t.key);
+                  if (
+                    t.key !== "all" &&
+                    subjectFilter !== "all" &&
+                    !subjectsFor(t.key).some((s) => s.key === subjectFilter)
+                  ) {
+                    setSubjectFilter("all");
+                  }
+                }}
+                className={`btn-press px-3 py-1.5 rounded-[9px] text-[12px] font-display font-bold whitespace-nowrap transition-colors ${
+                  examFilter === t.key
+                    ? t.key === "lgs"
+                      ? "bg-hl text-ink shadow-sm"
+                      : t.key === "yks"
+                        ? "bg-pen text-white shadow-sm"
+                        : "bg-ink text-paper shadow-sm"
+                    : "text-soft hover:text-ink"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
           <div className="flex rounded-xl border border-ink/15 bg-card p-0.5 shrink-0">
             {statusTabs.map((t) => (
               <button
@@ -221,7 +283,7 @@ export default function NotebookView({ store, onAdd, onEdit, onOpenImage }: Prop
           >
             Tümü
           </button>
-          {SUBJECTS.filter((s) => (subjectCounts.get(s.key) ?? 0) > 0).map((s) => {
+          {subjectsFor(examFilter).filter((s) => (subjectCounts.get(s.key) ?? 0) > 0).map((s) => {
             const active = subjectFilter === s.key;
             return (
               <button
@@ -253,6 +315,7 @@ export default function NotebookView({ store, onAdd, onEdit, onOpenImage }: Prop
               setQuery("");
               setStatusFilter("hepsi");
               setSubjectFilter("all");
+              setExamFilter("all");
             }}
             className="btn-press mt-5 rounded-xl border border-ink/20 px-4 py-2 text-sm font-semibold hover:bg-ink/5"
           >
