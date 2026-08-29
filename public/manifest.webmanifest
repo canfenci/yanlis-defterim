@@ -11,13 +11,25 @@
   "lang": "tr",
   "icons": [
     {
-      "src": "https://image.qwenlm.ai/generated-images/a1286595-7ccd-40ec-915c-b9f82c9ccf4a/_result.png",
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "https://image.qwenlm.ai/generated-images/a1286595-7ccd-40ec-915c-b9f82c9ccf4a/_result.png",
+      "src": "./icons/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

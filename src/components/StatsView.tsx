@@ -14,9 +14,10 @@ import { IconFlame, IconTarget, IconTrash, IconSparkle } from "./icons";
 
 interface Props {
   store: Store;
+  onOpenBackup?: () => void;
 }
 
-export default function StatsView({ store }: Props) {
+export default function StatsView({ store, onOpenBackup }: Props) {
   const toast = useToast();
   const { questions } = store;
   const [mounted, setMounted] = useState(false);
@@ -305,16 +306,26 @@ export default function StatsView({ store }: Props) {
       </Reveal>
 
       {/* Veri yönetimi */}
-      <div className="mt-8 flex items-center justify-between gap-3">
+      <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
         <p className="font-mono text-[11px] text-faint">
-          Verilerin bu cihazda saklanır • çevrimdışı çalışır
+          Verilerin bu cihazda saklanır (IndexedDB) • Çevrimdışı çalışır
         </p>
-        <button
-          onClick={() => setConfirmClear(true)}
-          className="btn-press inline-flex items-center gap-1.5 text-[12px] font-semibold text-soft border border-ink/15 rounded-lg px-3 py-1.5 hover:text-pen hover:border-pen/50"
-        >
-          <IconTrash className="w-3.5 h-3.5" /> Tüm veriyi sıfırla
-        </button>
+        <div className="flex items-center gap-2">
+          {onOpenBackup && (
+            <button
+              onClick={onOpenBackup}
+              className="btn-press inline-flex items-center gap-1.5 text-[12px] font-semibold text-ink border border-ink/15 rounded-lg px-3 py-1.5 hover:border-ink/40 bg-card"
+            >
+              Yedekle / Geri Yükle
+            </button>
+          )}
+          <button
+            onClick={() => setConfirmClear(true)}
+            className="btn-press inline-flex items-center gap-1.5 text-[12px] font-semibold text-soft border border-ink/15 rounded-lg px-3 py-1.5 hover:text-pen hover:border-pen/50"
+          >
+            <IconTrash className="w-3.5 h-3.5" /> Tüm veriyi sıfırla
+          </button>
+        </div>
       </div>
 
       <Modal open={confirmClear} onClose={() => setConfirmClear(false)}>

@@ -106,9 +106,15 @@ export function startOfDay(ts: number): number {
   return d.getTime();
 }
 
-export function nextIntervalDays(attempts: number): number {
+export function getNextReviewInterval(attempts: number, difficulty: 1 | 2 | 3 = 2): number {
   const table = [1, 3, 7, 14, 30];
-  return table[Math.min(attempts, table.length - 1)];
+  const base = table[Math.min(Math.max(0, attempts), table.length - 1)];
+  const multiplier = difficulty === 1 ? 1.4 : difficulty === 3 ? 0.65 : 1.0;
+  return Math.max(1, Math.round(base * multiplier));
+}
+
+export function nextIntervalDays(attempts: number, difficulty: 1 | 2 | 3 = 2): number {
+  return getNextReviewInterval(attempts, difficulty);
 }
 
 export function isDue(q: WrongQuestion, now = Date.now()): boolean {

@@ -33,3 +33,28 @@ export function fileToDataUrl(file: File, maxSide = 1280, quality = 0.78): Promi
     img.src = url;
   });
 }
+
+/** Data URL'i IndexedDB için Blob'a dönüştürür */
+export function dataUrlToBlob(dataUrl: string): { blob: Blob; mimeType: string } {
+  const parts = dataUrl.split(",");
+  const mimeMatch = parts[0].match(/:(.*?);/);
+  const mimeType = mimeMatch ? mimeMatch[1] : "image/jpeg";
+  const byteString = atob(parts[1]);
+  const ab = new ArrayBuffer(byteString.length);
+  const ia = new Uint8Array(ab);
+  for (let i = 0; i < byteString.length; i++) {
+    ia[i] = byteString.charCodeAt(i);
+  }
+  const blob = new Blob([ab], { type: mimeType });
+  return { blob, mimeType };
+}
+
+/** IndexedDB'den çekilen Blob'u UI için data URL'e dönüştürür */
+export function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => resolve(reader.result as string);
+    reader.onerror = () => reject(reader.error || new Error("Blob okunamadı"));
+    reader.readAsDataURL(blob);
+  });
+}

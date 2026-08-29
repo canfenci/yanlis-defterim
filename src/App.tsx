@@ -6,6 +6,7 @@ import NotebookView from "./components/NotebookView";
 import ReviewView from "./components/ReviewView";
 import StatsView from "./components/StatsView";
 import AddSheet from "./components/AddSheet";
+import BackupModal from "./components/BackupModal";
 import {
   InstallBanner,
   InstallHelpModal,
@@ -21,6 +22,7 @@ import {
   IconDownload,
   IconFlame,
   IconHelp,
+  IconBookOpen,
 } from "./components/icons";
 
 type Tab = "defter" | "tekrar" | "istatistik";
@@ -39,6 +41,7 @@ function Shell() {
   const [tab, setTab] = useState<Tab>("defter");
   const [addOpen, setAddOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [backupOpen, setBackupOpen] = useState(false);
   const [editing, setEditing] = useState<WrongQuestion | null>(null);
   const [lightbox, setLightbox] = useState<{ src: string; caption: string } | null>(null);
   const [installEvt, setInstallEvt] = useState<BIPEvent | null>(null);
@@ -58,11 +61,10 @@ function Shell() {
   }, []);
 
   useEffect(() => {
-    if (store.storageFull) {
-      toast("Depolama alanı doldu — son fotoğraf kaydedilemeyebilir.", { tone: "pen" });
+    if (store.storageError) {
+      toast(store.storageError, { tone: "pen" });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [store.storageFull]);
+  }, [store.storageError, toast]);
 
   const dueCount = useMemo(
     () => store.questions.filter((q) => isDue(q)).length,
@@ -82,18 +84,22 @@ function Shell() {
     setEditing(q);
     setAddOpen(true);
   };
-  const handleSave = (data: NewQuestion, editId?: string) => {
-    if (editId) {
-      store.updateQuestion(editId, data);
-      toast("Soru güncellendi.", { tone: "ink" });
-    } else {
-      store.addQuestion(data);
-      toast("Deftere işlendi. Çözüm notunu bir kez daha oku — tekrar modunda lazım olacak.", {
-        tone: "leaf",
-      });
+  const handleSave = async (data: NewQuestion, editId?: string) => {
+    try {
+      if (editId) {
+        await store.updateQuestion(editId, data);
+        toast("Soru güncellendi.", { tone: "ink" });
+      } else {
+        await store.addQuestion(data);
+        toast("Deftere işlendi. Çözüm notunu bir kez daha oku — tekrar modunda lazım olacak.", {
+          tone: "leaf",
+        });
+      }
+      setAddOpen(false);
+      setEditing(null);
+    } catch {
+      // toast already handled by storageError effect
     }
-    setAddOpen(false);
-    setEditing(null);
   };
 
   const promptInstall = async () => {
@@ -202,24 +208,33 @@ function Shell() {
             </div>
           </div>
 
-          {installEvt ? (
+          <div className="space-y-1.5">
+            {installEvt ? (
+              <button
+                onClick={promptInstall}
+                className="btn-press w-full flex items-center justify-center gap-2 rounded-xl bg-pen text-white font-semibold text-[13px] px-3 py-2.5 shadow-md shadow-pen/20 hover:bg-pen-deep"
+              >
+                <IconDownload className="w-4 h-4" /> Uygulamayı yükle
+              </button>
+            ) : !standalone ? (
+              <button
+                onClick={() => setHelpOpen(true)}
+                className="btn-press w-full flex items-center justify-center gap-2 rounded-xl border border-ink/20 text-ink font-semibold text-[13px] px-3 py-2 hover:bg-ink/5"
+              >
+                <IconHelp className="w-4 h-4 text-soft" /> Nasıl yüklenir?
+              </button>
+            ) : null}
+
             <button
-              onClick={promptInstall}
-              className="btn-press w-full flex items-center justify-center gap-2 rounded-xl bg-pen text-white font-semibold text-[13px] px-3 py-2.5 shadow-md shadow-pen/20 hover:bg-pen-deep"
+              onClick={() => setBackupOpen(true)}
+              className="btn-press w-full flex items-center justify-center gap-2 rounded-xl border border-ink/15 text-soft hover:text-ink font-semibold text-[12.5px] px-3 py-2 hover:bg-ink/5"
             >
-              <IconDownload className="w-4 h-4" /> Uygulamayı yükle
+              <IconBookOpen className="w-4 h-4 text-soft" /> Verilerim & Yedek
             </button>
-          ) : !standalone ? (
-            <button
-              onClick={() => setHelpOpen(true)}
-              className="btn-press w-full flex items-center justify-center gap-2 rounded-xl border border-ink/20 text-ink font-semibold text-[13px] px-3 py-2.5 hover:bg-ink/5"
-            >
-              <IconHelp className="w-4 h-4 text-soft" /> Nasıl yüklenir?
-            </button>
-          ) : null}
+          </div>
 
           <p className="font-mono text-[10px] text-faint leading-relaxed px-1">
-            v1.0 — verilerin cihazında saklanır, çevrimdışı çalışır{standalone ? " • yüklü" : ""}.
+            IndexedDB • Çevrimdışı çalışır{standalone ? " • yüklü" : ""}.
           </p>
         </div>
       </aside>
@@ -284,7 +299,9 @@ function Shell() {
             {tab === "tekrar" && (
               <ReviewView store={store} onExit={() => setTab("defter")} onOpenImage={openImage} />
             )}
-            {tab === "istatistik" && <StatsView store={store} />}
+            {tab === "istatistik" && (
+              <StatsView store={store} onOpenBackup={() => setBackupOpen(true)} />
+            )}
           </div>
         </div>
       </main>
@@ -341,6 +358,11 @@ function Shell() {
         onClose={() => setHelpOpen(false)}
         installEvt={installEvt}
         onPromptInstall={promptInstall}
+      />
+      <BackupModal
+        open={backupOpen}
+        onClose={() => setBackupOpen(false)}
+        store={store}
       />
     </div>
   );

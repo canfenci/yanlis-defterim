@@ -118,13 +118,11 @@ export default function NotebookView({ store, onAdd, onEdit, onOpenImage }: Prop
     toast("Tekrar kutusuna geri alındı.", { tone: "ink" });
   };
   const handleDelete = (q: WrongQuestion) => {
-    const removed = store.removeQuestion(q.id);
-    if (removed) {
-      toast(`"${q.topic || q.text.slice(0, 24) || "Soru"}" silindi.`, {
-        tone: "pen",
-        action: { label: "Geri al", onClick: () => store.restoreQuestion(removed) },
-      });
-    }
+    store.removeQuestion(q.id);
+    toast(`"${q.topic || q.text.slice(0, 24) || "Soru"}" silindi.`, {
+      tone: "pen",
+      action: { label: "Geri al", onClick: () => store.restoreQuestion(q) },
+    });
   };
 
   const statusTabs: { key: StatusFilter; label: string; count: number }[] = [
