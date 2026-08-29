@@ -162,17 +162,19 @@ export default function NotebookView({ store, onAdd, onEdit, onOpenImage }: Prop
           </button>
         </div>
         <h1 className="mt-2 font-display font-extrabold text-[clamp(2rem,6vw,3.4rem)] leading-[1.05] tracking-tight">
-          Yanlış{" "}
-          <span className="relative inline-block">
-            Defterin
+          Kırmızı{" "}
+          <span className="relative inline-block text-pen">
+            Kalem
             <svg className="absolute -bottom-2 left-0 w-full h-3" viewBox="0 0 220 12" fill="none" aria-hidden="true">
               <path d="M3 8.5C60 3 150 2.5 217 6.5" stroke="#d8362a" strokeWidth="4" strokeLinecap="round" />
             </svg>
           </span>
         </h1>
         <p className="mt-3 text-soft text-[15px] max-w-lg leading-relaxed">
-          Yanlışını bil, doğrun artsın. <strong className="text-ink">LGS</strong> ya da{" "}
-          <strong className="text-ink">YKS</strong> — soruyu işle, nedenini dürüstçe yaz; tekrar modu gerisini halleder.
+          <strong className="text-ink font-semibold">Yanlışını kaydet. Tekrar et. Öğren.</strong>{" "}
+          <span className="block text-[14px] mt-0.5 text-soft">
+            LGS veya YKS — yanlış yaptığın soruyu işle, nedenini dürüstçe yaz; aralıklı tekrar gerisini halleder.
+          </span>
         </p>
 
         {/* Canlı sayaçlar */}

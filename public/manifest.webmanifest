@@ -1,7 +1,7 @@
 {
-  "name": "Yanlış Defterim",
-  "short_name": "Yanlış Defterim",
-  "description": "Yanlış yaptığın soruları fotoğrafıyla kaydet, nedenleriyle etiketle, tekrar moduyla kalıcı öğren.",
+  "name": "Kırmızı Kalem",
+  "short_name": "Kırmızı Kalem",
+  "description": "Kırmızı Kalem — Yanlışını kaydet. Tekrar et. Öğren.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

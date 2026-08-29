@@ -38,7 +38,7 @@ export function checkIsStandalone(): boolean {
   );
 }
 
-const STORAGE_KEY_DISMISSED = "yanlis_install_banner_dismissed";
+const STORAGE_KEY_DISMISSED = "kirmizi_kalem_install_banner_dismissed";
 
 interface BannerProps {
   installEvt: BIPEvent | null;
@@ -91,7 +91,7 @@ export function InstallBanner({ installEvt, onOpenHelp, onPromptInstall }: Banne
                 iPhone veya iPad’e yükle
               </h3>
               <p className="mt-1 text-[13.5px] leading-relaxed text-soft">
-                Yanlış Defterim’i uygulama gibi kullanmak için Safari’de Paylaş düğmesine dokun ve ‘Ana Ekrana Ekle’ seçeneğini seç.
+                Kırmızı Kalem’i uygulama gibi kullanmak için Safari’de Paylaş düğmesine dokun ve ‘Ana Ekrana Ekle’ seçeneğini seç.
               </p>
               <ol className="mt-3 space-y-1.5 font-mono text-[12px] text-ink/80 bg-paper/80 rounded-xl p-3 border border-ink/10">
                 <li className="flex items-center gap-2">
@@ -115,7 +115,7 @@ export function InstallBanner({ installEvt, onOpenHelp, onPromptInstall }: Banne
           ) : platform === "android" ? (
             <div>
               <h3 className="font-display font-extrabold text-lg text-ink">
-                {installEvt ? "Yanlış Defterim’i Yükle" : "Android’e yükle"}
+                {installEvt ? "Kırmızı Kalem’i Yükle" : "Android’e yükle"}
               </h3>
               <p className="mt-1 text-[13.5px] leading-relaxed text-soft">
                 {installEvt
@@ -147,11 +147,11 @@ export function InstallBanner({ installEvt, onOpenHelp, onPromptInstall }: Banne
           ) : (
             <div>
               <h3 className="font-display font-extrabold text-lg text-ink">
-                {installEvt ? "Uygulamayı Yükle" : "Ana Ekrana Ekle"}
+                {installEvt ? "Kırmızı Kalem’i Yükle" : "Ana Ekrana Ekle"}
               </h3>
               <p className="mt-1 text-[13.5px] leading-relaxed text-soft">
                 {installEvt
-                  ? "Yanlış Defterim'i cihazına uygulama olarak yükleyebilir, çevrimdışı olarak soru çözmeye devam edebilirsin."
+                  ? "Kırmızı Kalem'i cihazına uygulama olarak yükleyebilir, çevrimdışı olarak soru çözmeye devam edebilirsin."
                   : "Tarayıcınız destekliyorsa menüden ‘Ana ekrana ekle’ veya ‘Uygulamayı yükle’ seçeneğini kullanabilirsiniz."}
               </p>
             </div>
@@ -207,7 +207,7 @@ export function InstallHelpModal({ open, onClose, installEvt, onPromptInstall }:
                 Uygulama Kurulum Rehberi
               </h2>
               <p className="font-mono text-[11px] uppercase tracking-wider text-soft mt-0.5">
-                Progressive Web App (PWA)
+                Kırmızı Kalem • Progressive Web App (PWA)
               </p>
             </div>
           </div>
@@ -223,7 +223,7 @@ export function InstallHelpModal({ open, onClose, installEvt, onPromptInstall }:
         {/* GENEL AÇIKLAMA */}
         <div className="mt-5 rounded-xl bg-hl/40 border border-hl-deep/20 p-4">
           <p className="text-[14px] font-medium leading-relaxed text-ink">
-            Yanlış Defterim, PWA (Progressive Web App — İlerlemeli Web Uygulaması) olarak telefonuna veya tabletine yüklenebilir. Uygulama mağazasından indirmen gerekmez.
+            Kırmızı Kalem, PWA (Progressive Web App — İlerlemeli Web Uygulaması) olarak telefonuna veya tabletine yüklenebilir. Uygulama mağazasından indirmen gerekmez.
           </p>
         </div>
 
@@ -293,7 +293,7 @@ export function InstallHelpModal({ open, onClose, installEvt, onPromptInstall }:
                 <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-leaf text-white font-bold text-[11px]">
                   ✓
                 </span>
-                <span className="text-leaf font-bold">Yanlış Defterim simgesi ana ekrana eklenir.</span>
+                <span className="text-leaf font-bold">Kırmızı Kalem simgesi ana ekrana eklenir.</span>
               </li>
             </ol>
           </div>
@@ -339,7 +339,7 @@ export function InstallHelpModal({ open, onClose, installEvt, onPromptInstall }:
                 <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-ink text-paper font-bold text-[11px]">
                   5
                 </span>
-                <span>Uygulama adının “Yanlış Defterim” olduğunu kontrol et.</span>
+                <span>Uygulama adının “Kırmızı Kalem” olduğunu kontrol et.</span>
               </li>
               <li className="flex items-start gap-2.5">
                 <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-ink text-paper font-bold text-[11px]">

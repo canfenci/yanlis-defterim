@@ -145,11 +145,11 @@ function Shell() {
           <button onClick={() => setTab("defter")} className="btn-press flex items-center gap-3 text-left">
             <LogoMark className="w-10 h-10" />
             <span>
-              <span className="block font-display font-extrabold text-xl leading-none tracking-tight">
-                yanlış defteri
+              <span className="block font-display font-extrabold text-xl leading-none tracking-tight text-ink">
+                Kırmızı Kalem
               </span>
-              <span className="block font-mono text-[10px] uppercase tracking-[0.16em] text-faint mt-1">
-                kırmızı kalem yöntemi
+              <span className="block font-mono text-[9.5px] uppercase tracking-[0.14em] text-pen font-semibold mt-1">
+                Yanlışını kaydet • Öğren
               </span>
             </span>
           </button>
@@ -232,8 +232,8 @@ function Shell() {
         <div className="flex items-center justify-between px-4 h-14">
           <button onClick={() => setTab("defter")} className="btn-press flex items-center gap-2.5">
             <LogoMark className="w-8 h-8" />
-            <span className="font-display font-extrabold text-lg leading-none tracking-tight">
-              yanlış defteri
+            <span className="font-display font-extrabold text-lg leading-none tracking-tight text-ink">
+              Kırmızı Kalem
             </span>
           </button>
           <div className="flex items-center gap-2">

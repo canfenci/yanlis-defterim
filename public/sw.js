@@ -1,4 +1,4 @@
-/* Yanlış Defteri — basit çevrimdışı önbellek stratejisi */
+/* Kırmızı Kalem — basit çevrimdışı önbellek stratejisi */
 const CACHE = "yanlis-defteri-v1";
 
 self.addEventListener("install", () => {
