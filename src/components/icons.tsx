@@ -195,3 +195,35 @@ export const ScribbleCircle = ({ className, color = "#d8362a" }: P & { color?: s
     />
   </svg>
 );
+
+export const IconShare = ({ className }: P) => (
+  <Svg className={className}>
+    <path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7" />
+    <path d="M16 6l-4-4-4 4" />
+    <path d="M12 2v13" />
+  </Svg>
+);
+
+export const IconMoreVertical = ({ className }: P) => (
+  <Svg className={className}>
+    <circle cx="12" cy="5" r="1.5" fill="currentColor" stroke="none" />
+    <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
+    <circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none" />
+  </Svg>
+);
+
+export const IconHelp = ({ className }: P) => (
+  <Svg className={className}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+    <circle cx="12" cy="17" r="0.75" fill="currentColor" stroke="none" />
+  </Svg>
+);
+
+export const IconDeviceMobile = ({ className }: P) => (
+  <Svg className={className}>
+    <rect x="6" y="2" width="12" height="20" rx="2.5" />
+    <path d="M11 18h2" />
+  </Svg>
+);
+

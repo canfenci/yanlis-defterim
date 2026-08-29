@@ -7,6 +7,12 @@ import ReviewView from "./components/ReviewView";
 import StatsView from "./components/StatsView";
 import AddSheet from "./components/AddSheet";
 import {
+  InstallBanner,
+  InstallHelpModal,
+  checkIsStandalone,
+  BIPEvent,
+} from "./components/InstallGuidance";
+import {
   LogoMark,
   IconNotebook,
   IconRepeat,
@@ -14,14 +20,10 @@ import {
   IconPlus,
   IconDownload,
   IconFlame,
+  IconHelp,
 } from "./components/icons";
 
 type Tab = "defter" | "tekrar" | "istatistik";
-
-interface BIPEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: string }>;
-}
 
 export default function App() {
   return (
@@ -36,12 +38,15 @@ function Shell() {
   const toast = useToast();
   const [tab, setTab] = useState<Tab>("defter");
   const [addOpen, setAddOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [editing, setEditing] = useState<WrongQuestion | null>(null);
   const [lightbox, setLightbox] = useState<{ src: string; caption: string } | null>(null);
   const [installEvt, setInstallEvt] = useState<BIPEvent | null>(null);
-  const [standalone] = useState(
-    () => window.matchMedia?.("(display-mode: standalone)").matches ?? false
-  );
+  const [standalone, setStandalone] = useState(false);
+
+  useEffect(() => {
+    setStandalone(checkIsStandalone());
+  }, []);
 
   useEffect(() => {
     const onBip = (e: Event) => {
@@ -196,14 +201,23 @@ function Shell() {
               <strong className="font-display text-lg text-leaf">{masteredCount}</strong>
             </div>
           </div>
-          {installEvt && (
+
+          {installEvt ? (
             <button
               onClick={promptInstall}
-              className="btn-press w-full flex items-center justify-center gap-2 rounded-xl border border-leaf/40 text-leaf font-semibold text-[13px] px-3 py-2.5 hover:bg-leaf-tint"
+              className="btn-press w-full flex items-center justify-center gap-2 rounded-xl bg-pen text-white font-semibold text-[13px] px-3 py-2.5 shadow-md shadow-pen/20 hover:bg-pen-deep"
             >
               <IconDownload className="w-4 h-4" /> Uygulamayı yükle
             </button>
-          )}
+          ) : !standalone ? (
+            <button
+              onClick={() => setHelpOpen(true)}
+              className="btn-press w-full flex items-center justify-center gap-2 rounded-xl border border-ink/20 text-ink font-semibold text-[13px] px-3 py-2.5 hover:bg-ink/5"
+            >
+              <IconHelp className="w-4 h-4 text-soft" /> Nasıl yüklenir?
+            </button>
+          ) : null}
+
           <p className="font-mono text-[10px] text-faint leading-relaxed px-1">
             v1.0 — verilerin cihazında saklanır, çevrimdışı çalışır{standalone ? " • yüklü" : ""}.
           </p>
@@ -227,15 +241,23 @@ function Shell() {
               <IconFlame className={`w-3.5 h-3.5 ${streak > 0 ? "text-pen" : "text-faint"}`} />
               {streak}
             </span>
-            {installEvt && (
+            {installEvt ? (
               <button
                 onClick={promptInstall}
-                className="btn-press w-8 h-8 rounded-full bg-leaf text-white flex items-center justify-center"
+                className="btn-press w-9 h-9 rounded-full bg-pen text-white flex items-center justify-center shadow"
                 aria-label="Uygulamayı yükle"
               >
-                <IconDownload className="w-4 h-4" />
+                <IconDownload className="w-4.5 h-4.5" />
               </button>
-            )}
+            ) : !standalone ? (
+              <button
+                onClick={() => setHelpOpen(true)}
+                className="btn-press w-9 h-9 rounded-full bg-card border border-ink/15 text-soft hover:text-ink flex items-center justify-center"
+                aria-label="Nasıl yüklenir rehberi"
+              >
+                <IconHelp className="w-4.5 h-4.5" />
+              </button>
+            ) : null}
           </div>
         </div>
       </header>
@@ -243,6 +265,13 @@ function Shell() {
       {/* içerik */}
       <main className="md:pl-60">
         <div className="max-w-3xl xl:max-w-4xl mx-auto px-4 sm:px-6 pt-5 md:pt-10 pb-32 md:pb-16">
+          {/* PWA Kurulum Bildirimi */}
+          <InstallBanner
+            installEvt={installEvt}
+            onOpenHelp={() => setHelpOpen(true)}
+            onPromptInstall={promptInstall}
+          />
+
           <div key={tab} className="anim-fade">
             {tab === "defter" && (
               <NotebookView
@@ -306,6 +335,12 @@ function Shell() {
         src={lightbox?.src ?? null}
         caption={lightbox?.caption}
         onClose={() => setLightbox(null)}
+      />
+      <InstallHelpModal
+        open={helpOpen}
+        onClose={() => setHelpOpen(false)}
+        installEvt={installEvt}
+        onPromptInstall={promptInstall}
       />
     </div>
   );

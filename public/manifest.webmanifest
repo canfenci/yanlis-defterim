@@ -1,13 +1,13 @@
 {
-  "name": "Yanlış Defteri",
+  "name": "Yanlış Defterim",
   "short_name": "Yanlış Defterim",
   "description": "Yanlış yaptığın soruları fotoğrafıyla kaydet, nedenleriyle etiketle, tekrar moduyla kalıcı öğren.",
-  "start_url": ".",
-  "scope": ".",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#f2f4ef",
-  "theme_color": "#d8362a",
+  "theme_color": "#f2f4ef",
   "lang": "tr",
   "icons": [
     {
