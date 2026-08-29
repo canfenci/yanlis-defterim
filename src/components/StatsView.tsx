@@ -94,9 +94,9 @@ export default function StatsView({ store }: Props) {
     return (
       <div className="anim-rise max-w-md mx-auto text-center py-16">
         <IconTarget className="w-14 h-14 mx-auto text-faint" />
-        <h2 className="mt-5 font-display font-extrabold text-3xl">İstatistik için veri gerek</h2>
+        <h2 className="mt-5 font-display font-extrabold text-3xl">Henüz istatistik verisi yok</h2>
         <p className="mt-3 text-soft leading-relaxed text-sm">
-          Sorular işlendikçe ders dağılımın, yanlış nedenlerin ve haftalık grafiğin burada canlanacak.
+          Yanlış sorularını kaydettikçe ders dağılımın, hata nedenlerin ve haftalık çalışma grafiğin burada görüntülenecektir.
         </p>
       </div>
     );

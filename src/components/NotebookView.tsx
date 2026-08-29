@@ -423,10 +423,9 @@ function EmptyNotebook({ onAdd }: { onAdd: () => void }) {
       <div className="anim-wiggle inline-block">
         <LogoMark className="w-20 h-20" />
       </div>
-      <h2 className="mt-5 font-display font-extrabold text-3xl">Defter bomboş!</h2>
+      <h2 className="mt-5 font-display font-extrabold text-3xl">Henüz yanlış soru eklemedin</h2>
       <p className="mt-3 text-soft text-sm leading-relaxed">
-        Harika haber — ya her şeyi biliyorsun ya da henüz yanlışını işlemedin. Denemeden çıkan ilk
-        yanlış soruyu fotoğrafıyla ekle, gerisi çorap söküğü.
+        Yanlış yaptığın soruları buraya kaydedebilirsin. Denemelerden veya soru bankalarından çıkan yanlışlarını ekle, aktif tekrar moduyla kalıcı olarak öğren.
       </p>
       <button
         onClick={onAdd}

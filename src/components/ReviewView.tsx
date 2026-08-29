@@ -94,14 +94,14 @@ export default function ReviewView({ store, onExit, onOpenImage }: Props) {
         <div className="anim-wiggle inline-block">
           <LogoMark className="w-20 h-20" />
         </div>
-        <h2 className="mt-6 font-display font-extrabold text-4xl">Şimdilik tekrar borcun yok</h2>
+        <h2 className="mt-6 font-display font-extrabold text-4xl">Şimdilik tekrar edilecek soru yok</h2>
         <p className="mt-3 text-soft leading-relaxed">
           {notDueCount > 0
-            ? `${notDueCount} soru ileriki günler için planlandı. Vakti gelince burada seni bekliyorlar.`
-            : "Defterinde bekleyen hiçbir soru kalmamış. Yeni yanlışların oldukça tekrar modu burada dolacak."}
+            ? `${notDueCount} soru sonraki günlerde tekrar edilmek üzere planlandı. Vakti geldiğinde burada seni bekliyor olacak.`
+            : "Defterinde tekrar sırası gelen bir soru bulunmuyor. Yeni yanlışlar ekledikçe aralıklı tekrar sırası burada listelenecektir."}
         </p>
         <div className="mt-6 inline-flex items-center gap-2 font-mono text-[12px] text-leaf bg-leaf-tint border border-leaf/30 rounded-full px-4 py-2">
-          <IconSparkle className="w-4 h-4" /> Seriyi bozmak yok — yarın yine gel.
+          <IconSparkle className="w-4 h-4" /> Seriyi bozmak yok — her gün kontrol et.
         </div>
         <div className="mt-8">
           <button
