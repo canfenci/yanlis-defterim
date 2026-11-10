@@ -88,9 +88,13 @@ export default function BackupModal({ open, onClose, store }: Props) {
     try {
       setBusyImport(true);
       const text = await selectedFile.text();
-      const { count } = await restoreBackupData(text, importMode);
+      const { count, skipped } = await restoreBackupData(text, importMode);
       await store.refreshFromDB();
-      toast(`${count} soru başarıyla yüklendi!`, { tone: "leaf" });
+      if (importMode === "merge" && skipped > 0) {
+        toast(`${count} yeni soru eklendi, ${skipped} mevcut soru korundu.`, { tone: "leaf" });
+      } else {
+        toast(`${count} soru başarıyla yüklendi!`, { tone: "leaf" });
+      }
       setSelectedFile(null);
       onClose();
     } catch (err: unknown) {
@@ -226,6 +230,11 @@ export default function BackupModal({ open, onClose, store }: Props) {
                       Üzerine Yaz
                     </button>
                   </div>
+                  <p className="text-[11px] text-faint italic leading-tight">
+                    {importMode === "merge"
+                      ? "Mevcut sorularınız ve ilerlemeniz korunur, yalnızca yeni sorular eklenir."
+                      : "Dikkat: Mevcut sorular silinir ve sadece bu yedek dosyasındakiler yüklenir."}
+                  </p>
                 </div>
               )}
             </div>
