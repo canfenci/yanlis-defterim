@@ -10,7 +10,7 @@ import {
 import { fileToDataUrl } from "../lib/img";
 import { NewQuestion } from "../lib/store";
 import { Modal, useToast } from "./ui";
-import { IconCamera, IconX, IconTrash, IconCheck } from "./icons";
+import { IconCamera, IconImage, IconX, IconTrash, IconCheck } from "./icons";
 
 interface Props {
   open: boolean;
@@ -21,7 +21,8 @@ interface Props {
 
 export default function AddSheet({ open, initial, onClose, onSave }: Props) {
   const toast = useToast();
-  const fileRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
+  const galleryRef = useRef<HTMLInputElement>(null);
   const [subject, setSubject] = useState("");
   const [topic, setTopic] = useState("");
   const [source, setSource] = useState("");
@@ -56,9 +57,13 @@ export default function AddSheet({ open, initial, onClose, onSave }: Props) {
   }, [open, initial]);
 
   const handleFile = async (file: File | undefined) => {
-    if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      toast("Sadece görsel dosyaları ekleyebilirsin.", { tone: "pen" });
+    if (!file) return; // Dosya seçimi iptal edildiyse sessizce dön
+    const isImage =
+      (file.type && file.type.startsWith("image/")) ||
+      /\.(jpe?g|png|webp|gif|bmp|heic|heif)$/i.test(file.name);
+
+    if (!isImage) {
+      toast("Sadece görsel dosyaları (JPEG, PNG vb.) ekleyebilirsin.", { tone: "pen" });
       return;
     }
     setBusyImg(true);
@@ -66,8 +71,9 @@ export default function AddSheet({ open, initial, onClose, onSave }: Props) {
       const dataUrl = await fileToDataUrl(file);
       setImage(dataUrl);
       setErrors((e) => ({ ...e, content: false }));
-    } catch {
-      toast("Fotoğraf işlenemedi, tekrar dene.", { tone: "pen" });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Fotoğraf işlenemedi, tekrar dene.";
+      toast(msg, { tone: "pen" });
     } finally {
       setBusyImg(false);
     }
@@ -133,8 +139,9 @@ export default function AddSheet({ open, initial, onClose, onSave }: Props) {
         {/* Fotoğraf */}
         <div>
           <Label text="Soru fotoğrafı" />
+          {/* Kamera seçici input */}
           <input
-            ref={fileRef}
+            ref={cameraRef}
             type="file"
             accept="image/*"
             capture="environment"
@@ -144,19 +151,42 @@ export default function AddSheet({ open, initial, onClose, onSave }: Props) {
               e.target.value = "";
             }}
           />
+          {/* Galeri seçici input */}
+          <input
+            ref={galleryRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(e) => {
+              handleFile(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+          />
+
           {image ? (
             <div className="relative rounded-xl overflow-hidden border border-ink/15 anim-pop">
               <img src={image} alt="Eklenen soru" className="w-full max-h-64 object-contain bg-white" />
-              <button
-                onClick={() => setImage(null)}
-                className="absolute top-2 right-2 btn-press inline-flex items-center gap-1.5 bg-ink/85 text-white text-[12px] font-medium rounded-lg px-2.5 py-1.5 hover:bg-pen"
-              >
-                <IconTrash className="w-3.5 h-3.5" /> Kaldır
-              </button>
+              <div className="absolute top-2 right-2 flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => galleryRef.current?.click()}
+                  className="btn-press inline-flex items-center gap-1 bg-ink/85 text-white text-[12px] font-medium rounded-lg px-2.5 py-1.5 hover:bg-ink shadow-sm"
+                  title="Fotoğrafı değiştir"
+                >
+                  <IconImage className="w-3.5 h-3.5" /> Değiştir
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setImage(null)}
+                  className="btn-press inline-flex items-center gap-1 bg-ink/85 text-white text-[12px] font-medium rounded-lg px-2.5 py-1.5 hover:bg-pen shadow-sm"
+                  title="Fotoğrafı kaldır"
+                >
+                  <IconTrash className="w-3.5 h-3.5" /> Kaldır
+                </button>
+              </div>
             </div>
           ) : (
-            <button
-              onClick={() => fileRef.current?.click()}
+            <div
               onDragOver={(e) => {
                 e.preventDefault();
                 setDragOver(true);
@@ -167,26 +197,49 @@ export default function AddSheet({ open, initial, onClose, onSave }: Props) {
                 setDragOver(false);
                 handleFile(e.dataTransfer.files?.[0]);
               }}
-              className={`w-full rounded-xl border-2 border-dashed px-4 py-7 flex flex-col items-center gap-2 transition-colors btn-press ${
+              className={`w-full rounded-xl border-2 border-dashed p-4 sm:p-6 flex flex-col items-center gap-3 transition-colors ${
                 dragOver
                   ? "border-pen bg-pen-tint"
                   : errors.content
                     ? "border-pen/60 bg-pen-tint/50 anim-shake"
-                    : "border-ink/20 hover:border-pen/50 hover:bg-pen-tint/40"
+                    : "border-ink/20 hover:border-pen/40 bg-white/40"
               }`}
             >
               {busyImg ? (
-                <span className="w-7 h-7 rounded-full border-[3px] border-pen/30 border-t-pen animate-spin" />
+                <div className="flex flex-col items-center gap-2 py-4">
+                  <span className="w-7 h-7 rounded-full border-[3px] border-pen/30 border-t-pen animate-spin" />
+                  <span className="font-display font-semibold text-[14px] text-ink">Fotoğraf işleniyor…</span>
+                </div>
               ) : (
-                <IconCamera className="w-7 h-7 text-pen" />
+                <>
+                  <div className="text-center">
+                    <p className="font-display font-semibold text-[15px] text-ink">
+                      Soru fotoğrafı ekle
+                    </p>
+                    <p className="text-[12px] text-faint mt-0.5">
+                      Kamera ile çek, galerinden yükle veya buraya sürükle
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-center gap-2.5 w-full max-w-sm">
+                    <button
+                      type="button"
+                      onClick={() => cameraRef.current?.click()}
+                      className="btn-press flex-1 min-w-[130px] inline-flex items-center justify-center gap-2 rounded-xl bg-pen text-white px-3.5 py-2.5 text-xs font-bold shadow-sm shadow-pen/20 hover:bg-pen-deep"
+                    >
+                      <IconCamera className="w-4 h-4" /> Fotoğraf Çek
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => galleryRef.current?.click()}
+                      className="btn-press flex-1 min-w-[130px] inline-flex items-center justify-center gap-2 rounded-xl border border-ink/20 bg-white px-3.5 py-2.5 text-xs font-bold text-ink shadow-sm hover:border-ink/40 hover:bg-card"
+                    >
+                      <IconImage className="w-4 h-4 text-pen" /> Galeriden Seç
+                    </button>
+                  </div>
+                </>
               )}
-              <span className="font-display font-semibold text-[15px]">
-                {busyImg ? "Fotoğraf işleniyor…" : "Fotoğraf çek ya da sürükle"}
-              </span>
-              <span className="text-[12px] text-faint">
-                Soru kitabını, denemeyi veya defteri çek — otomatik küçültülür
-              </span>
-            </button>
+            </div>
           )}
         </div>
 

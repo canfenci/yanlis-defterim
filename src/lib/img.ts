@@ -20,15 +20,24 @@ export function fileToDataUrl(file: File, maxSide = 1280, quality = 0.78): Promi
         ctx.fillRect(0, 0, w, h);
         ctx.drawImage(img, 0, 0, w, h);
         URL.revokeObjectURL(url);
-        resolve(canvas.toDataURL("image/jpeg", quality));
+        const dataUrl = canvas.toDataURL("image/jpeg", quality);
+        if (!dataUrl || dataUrl === "data:," || dataUrl.length < 50) {
+          reject(new Error("Görsel dönüştürme başarısız oldu (boş veri)."));
+          return;
+        }
+        resolve(dataUrl);
       } catch (e) {
         URL.revokeObjectURL(url);
-        reject(e as Error);
+        reject(e instanceof Error ? e : new Error("Görsel işleme hatası"));
       }
     };
     img.onerror = () => {
       URL.revokeObjectURL(url);
-      reject(new Error("Görsel okunamadı"));
+      reject(
+        new Error(
+          "Görsel açılamadı. Cihazınız bu formatı (örneğin bazı HEIC dosyaları) doğrudan desteklemiyor olabilir. Lütfen JPEG, PNG veya ekran görüntüsü deneyin."
+        )
+      );
     };
     img.src = url;
   });
