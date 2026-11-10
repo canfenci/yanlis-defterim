@@ -30,7 +30,13 @@ export function useWrongStore() {
       setStorageError(null);
     } catch (err) {
       console.error("[Kırmızı Kalem] Veriler yüklenirken hata:", err);
-      setStorageError("Veritabanı başlatılamadı veya veriler yüklenemedi.");
+      // Migration hatası olsa bile IndexedDB'deki mevcut soruları yüklemeyi dene (B11 düzeltmesi)
+      try {
+        const fallbackList = await getAllQuestionsWithImages();
+        setQuestions(fallbackList);
+      } catch {
+        setStorageError("Veritabanı başlatılamadı veya veriler yüklenemedi.");
+      }
     } finally {
       setLoading(false);
     }
@@ -50,165 +56,143 @@ export function useWrongStore() {
       activity: [],
     };
 
-    setQuestions((prev) => [q, ...prev]);
-
     try {
+      // Önce veritabanına yaz, başarılı olursa state'e ekle (B10 hayalet kayıt engeli)
       await putQuestion(q);
+      setQuestions((prev) => [q, ...prev]);
       setStorageError(null);
+      return q;
     } catch (err) {
       console.error("[Kırmızı Kalem] Soru kaydedilirken IndexedDB hatası:", err);
       setStorageError("Veri kaydedilemedi. Cihaz depolama alanını kontrol edin ve tekrar deneyin.");
       throw err;
     }
-
-    return q;
   };
 
   const updateQuestion = async (id: string, patch: Partial<WrongQuestion>) => {
-    let updatedQuestion: WrongQuestion | undefined;
+    const existing = questions.find((q) => q.id === id);
+    if (!existing) return;
 
-    setQuestions((prev) =>
-      prev.map((q) => {
-        if (q.id === id) {
-          updatedQuestion = { ...q, ...patch };
-          return updatedQuestion;
-        }
-        return q;
-      })
-    );
+    const updated: WrongQuestion = { ...existing, ...patch };
 
-    if (updatedQuestion) {
-      try {
-        await putQuestion(updatedQuestion);
-        setStorageError(null);
-      } catch (err) {
-        console.error("[Kırmızı Kalem] Soru güncellenirken IndexedDB hatası:", err);
-        setStorageError("Veri kaydedilemedi. Cihaz depolama alanını kontrol edin ve tekrar deneyin.");
-        throw err;
-      }
+    try {
+      await putQuestion(updated);
+      setQuestions((prev) => prev.map((q) => (q.id === id ? updated : q)));
+      setStorageError(null);
+    } catch (err) {
+      console.error("[Kırmızı Kalem] Soru güncellenirken IndexedDB hatası:", err);
+      setStorageError("Veri kaydedilemedi. Cihaz depolama alanını kontrol edin ve tekrar deneyin.");
+      throw err;
     }
   };
 
   const removeQuestion = async (id: string): Promise<WrongQuestion | undefined> => {
     const removed = questions.find((q) => q.id === id);
-    setQuestions((prev) => prev.filter((q) => q.id !== id));
+    if (!removed) return undefined;
 
     try {
       await deleteQuestionRecord(id);
+      setQuestions((prev) => prev.filter((q) => q.id !== id));
       setStorageError(null);
+      return removed;
     } catch (err) {
       console.error("[Kırmızı Kalem] Soru silinirken IndexedDB hatası:", err);
+      setStorageError("Soru silinemedi. Lütfen tekrar deneyin.");
+      return undefined;
     }
-
-    return removed;
   };
 
   const restoreQuestion = async (q: WrongQuestion) => {
-    setQuestions((prev) => {
-      if (prev.some((x) => x.id === q.id)) return prev;
-      return [q, ...prev].sort((a, b) => b.createdAt - a.createdAt);
-    });
-
     try {
       await putQuestion(q);
+      setQuestions((prev) => {
+        if (prev.some((x) => x.id === q.id)) return prev;
+        return [q, ...prev].sort((a, b) => b.createdAt - a.createdAt);
+      });
       setStorageError(null);
     } catch (err) {
       console.error("[Kırmızı Kalem] Soru geri yüklenirken IndexedDB hatası:", err);
+      setStorageError("Soru geri yüklenemedi.");
     }
   };
 
   const masterQuestion = async (id: string) => {
+    const existing = questions.find((q) => q.id === id);
+    if (!existing) return;
+
     const now = Date.now();
-    let updated: WrongQuestion | undefined;
+    const updated: WrongQuestion = {
+      ...existing,
+      status: "ogrenildi",
+      masteredAt: now,
+      reviewAt: undefined,
+      activity: [...existing.activity, now],
+    };
 
-    setQuestions((prev) =>
-      prev.map((q) => {
-        if (q.id === id) {
-          updated = {
-            ...q,
-            status: "ogrenildi",
-            masteredAt: now,
-            reviewAt: undefined,
-            activity: [...q.activity, now],
-          };
-          return updated;
-        }
-        return q;
-      })
-    );
-
-    if (updated) {
-      try {
-        await putQuestion(updated);
-      } catch (err) {
-        console.error("[Kırmızı Kalem] Öğrenildi durumu kaydedilirken hata:", err);
-      }
+    try {
+      await putQuestion(updated);
+      setQuestions((prev) => prev.map((q) => (q.id === id ? updated : q)));
+      setStorageError(null);
+    } catch (err) {
+      console.error("[Kırmızı Kalem] Öğrenildi durumu kaydedilirken hata:", err);
+      setStorageError("Öğrenildi durumu kaydedilemedi.");
     }
   };
 
   const unmasterQuestion = async (id: string) => {
-    let updated: WrongQuestion | undefined;
+    const existing = questions.find((q) => q.id === id);
+    if (!existing) return;
 
-    setQuestions((prev) =>
-      prev.map((q) => {
-        if (q.id === id) {
-          updated = {
-            ...q,
-            status: "tekrar",
-            masteredAt: undefined,
-            reviewAt: Date.now(),
-          };
-          return updated;
-        }
-        return q;
-      })
-    );
+    const updated: WrongQuestion = {
+      ...existing,
+      status: "tekrar",
+      masteredAt: undefined,
+      reviewAt: Date.now(),
+    };
 
-    if (updated) {
-      try {
-        await putQuestion(updated);
-      } catch (err) {
-        console.error("[Kırmızı Kalem] Tekrar durumu kaydedilirken hata:", err);
-      }
+    try {
+      await putQuestion(updated);
+      setQuestions((prev) => prev.map((q) => (q.id === id ? updated : q)));
+      setStorageError(null);
+    } catch (err) {
+      console.error("[Kırmızı Kalem] Tekrar durumu kaydedilirken hata:", err);
+      setStorageError("Tekrar durumu kaydedilemedi.");
     }
   };
 
   const retryQuestion = async (id: string) => {
+    const existing = questions.find((q) => q.id === id);
+    if (!existing) return;
+
     const now = Date.now();
-    let updated: WrongQuestion | undefined;
+    const attempts = existing.attempts + 1;
+    const intervalDays = getNextReviewInterval(attempts, existing.difficulty ?? 2);
+    const updated: WrongQuestion = {
+      ...existing,
+      status: "tekrar",
+      attempts,
+      reviewAt: now + intervalDays * DAY,
+      activity: [...existing.activity, now],
+    };
 
-    setQuestions((prev) =>
-      prev.map((q) => {
-        if (q.id !== id) return q;
-        const attempts = q.attempts + 1;
-        const intervalDays = getNextReviewInterval(attempts, q.difficulty ?? 2);
-        updated = {
-          ...q,
-          status: "tekrar",
-          attempts,
-          reviewAt: now + intervalDays * DAY,
-          activity: [...q.activity, now],
-        };
-        return updated;
-      })
-    );
-
-    if (updated) {
-      try {
-        await putQuestion(updated);
-      } catch (err) {
-        console.error("[Kırmızı Kalem] Tekrar aralığı kaydedilirken hata:", err);
-      }
+    try {
+      await putQuestion(updated);
+      setQuestions((prev) => prev.map((q) => (q.id === id ? updated : q)));
+      setStorageError(null);
+    } catch (err) {
+      console.error("[Kırmızı Kalem] Tekrar aralığı kaydedilirken hata:", err);
+      setStorageError("Tekrar kaydedilemedi.");
     }
   };
 
   const clearAll = async () => {
-    setQuestions([]);
     try {
       await clearAllDatabase();
+      setQuestions([]);
       setStorageError(null);
     } catch (err) {
       console.error("[Kırmızı Kalem] Veritabanı temizlenirken hata:", err);
+      setStorageError("Veritabanı sıfırlanamadı.");
     }
   };
 

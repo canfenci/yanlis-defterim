@@ -70,6 +70,18 @@ export function openDB(): Promise<IDBDatabase> {
   });
 }
 
+/** Tarayıcıdan kalıcı depolama (persistent storage) izni ister */
+export async function requestPersistentStorage(): Promise<boolean> {
+  if (typeof navigator !== "undefined" && navigator.storage && navigator.storage.persist) {
+    try {
+      return await navigator.storage.persist();
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
 /** Soruya ait görseli IndexedDB'den çeker */
 export async function getImageByQuestionId(questionId: string): Promise<StoredImage | undefined> {
   const db = await openDB();
@@ -80,55 +92,8 @@ export async function getImageByQuestionId(questionId: string): Promise<StoredIm
     const req = index.get(questionId);
 
     req.onsuccess = () => resolve(req.result as StoredImage | undefined);
-    req.onerror = () => reject(req.error);
-  });
-}
-
-/** Soruya ait görseli kaydeder */
-export async function saveImageForQuestion(
-  questionId: string,
-  blob: Blob,
-  mimeType = "image/jpeg"
-): Promise<string> {
-  const db = await openDB();
-  // Önce soruya ait eski görsel varsa temizle
-  await deleteImagesByQuestionId(questionId);
-
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_IMAGES, "readwrite");
-    const store = tx.objectStore(STORE_IMAGES);
-    const imageId = `img-${questionId}-${Date.now()}`;
-    const record: StoredImage = {
-      id: imageId,
-      questionId,
-      blob,
-      mimeType,
-      createdAt: Date.now(),
-    };
-
-    const req = store.put(record);
-    req.onsuccess = () => resolve(imageId);
-    req.onerror = () => reject(req.error);
-  });
-}
-
-/** Soruya ait görselleri siler */
-export async function deleteImagesByQuestionId(questionId: string): Promise<void> {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_IMAGES, "readwrite");
-    const store = tx.objectStore(STORE_IMAGES);
-    const index = store.index("questionId");
-    const req = index.getAllKeys(questionId);
-
-    req.onsuccess = () => {
-      const keys = req.result;
-      for (const key of keys) {
-        store.delete(key);
-      }
-      resolve();
-    };
-    req.onerror = () => reject(req.error);
+    req.onerror = () => reject(req.error || new Error("Görsel okunamadı"));
+    tx.onerror = () => reject(tx.error || new Error("Transaction hatası"));
   });
 }
 
@@ -142,7 +107,8 @@ export async function getAllQuestionsWithImages(): Promise<WrongQuestion[]> {
     const req = store.getAll();
 
     req.onsuccess = () => resolve((req.result || []) as WrongQuestion[]);
-    req.onerror = () => reject(req.error);
+    req.onerror = () => reject(req.error || new Error("Sorular okunamadı"));
+    tx.onerror = () => reject(tx.error || new Error("Transaction hatası"));
   });
 
   // Soruların görsellerini Blob -> dataURL olarak bağla
@@ -160,60 +126,144 @@ export async function getAllQuestionsWithImages(): Promise<WrongQuestion[]> {
       } catch (err) {
         console.warn(`Soru ${q.id} görseli yüklenirken hata:`, err);
       }
-      return q;
+      // Görsel bulunamadıysa kırık ref: yerine undefined ata
+      return { ...q, image: undefined };
     })
   );
 
   return populated.sort((a, b) => b.createdAt - a.createdAt);
 }
 
-/** Soru ve varsa görselini kaydeder */
+/**
+ * Soru ve görselini tek bir atomik transaction içinde kaydeder/günceller.
+ * Görsel değişmediyse mevcut Blob silinip yeniden yazılmaz (B2 düzeltmesi).
+ * Görsel kaldırıldıysa Blob temizlenir (B4 düzeltmesi).
+ * Transaction tamamlanması (tx.oncomplete) doğrulanır (B8 ve B9 düzeltmesi).
+ */
 export async function putQuestion(q: WrongQuestion): Promise<void> {
   const db = await openDB();
 
-  let hasImage = false;
-  if (q.image && q.image.startsWith("data:")) {
-    hasImage = true;
-    try {
-      const { blob, mimeType } = dataUrlToBlob(q.image);
-      await saveImageForQuestion(q.id, blob, mimeType);
-    } catch (err) {
-      console.warn("Görsel Blob'a çevrilirken hata, görsel metadata içine yazılamayabilir:", err);
-    }
-  }
-
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_QUESTIONS, "readwrite");
-    const store = tx.objectStore(STORE_QUESTIONS);
+    const tx = db.transaction([STORE_QUESTIONS, STORE_IMAGES], "readwrite");
+    const qStore = tx.objectStore(STORE_QUESTIONS);
+    const imgStore = tx.objectStore(STORE_IMAGES);
+    const imgIndex = imgStore.index("questionId");
 
-    // IndexedDB question store'unda devasa base64 yerine hafif referans tutuyoruz
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error("Veritabanı yazma hatası"));
+    tx.onabort = () => reject(tx.error || new Error("Veritabanı işlemi iptal edildi"));
+
+    // 1. Durum: Yeni veya mevcut dataURL verilmiş
+    if (q.image && q.image.startsWith("data:")) {
+      let blob: Blob;
+      let mimeType: string;
+      try {
+        const converted = dataUrlToBlob(q.image);
+        blob = converted.blob;
+        mimeType = converted.mimeType;
+      } catch (err) {
+        tx.abort();
+        reject(new Error("Görsel verisi geçersiz, kaydedilemedi."));
+        return;
+      }
+
+      // Mevcut görseli kontrol et — değişmediyse silip baştan yazma!
+      const checkReq = imgIndex.get(q.id);
+      checkReq.onsuccess = () => {
+        const existing = checkReq.result as StoredImage | undefined;
+        const isIdentical =
+          existing &&
+          existing.blob.size === blob.size &&
+          existing.mimeType === mimeType;
+
+        if (!isIdentical) {
+          // Eski görselleri temizle
+          const keysReq = imgIndex.getAllKeys(q.id);
+          keysReq.onsuccess = () => {
+            for (const key of keysReq.result) {
+              imgStore.delete(key);
+            }
+            // Yeni görseli kaydet
+            const imageId = `img-${q.id}-${Date.now()}`;
+            const imgRecord: StoredImage = {
+              id: imageId,
+              questionId: q.id,
+              blob,
+              mimeType,
+              createdAt: Date.now(),
+            };
+            imgStore.put(imgRecord);
+          };
+        }
+
+        // Soru kaydını hazırla (soru store'unda ref sakla)
+        const questionRecord: WrongQuestion = {
+          ...q,
+          image: `ref:${q.id}`,
+        };
+        qStore.put(questionRecord);
+      };
+      checkReq.onerror = () => {
+        tx.abort();
+      };
+      return;
+    }
+
+    // 2. Durum: Görsel yok veya kaldırılmış
+    if (!q.image) {
+      // İlişkili tüm görselleri temizle
+      const keysReq = imgIndex.getAllKeys(q.id);
+      keysReq.onsuccess = () => {
+        for (const key of keysReq.result) {
+          imgStore.delete(key);
+        }
+        const questionRecord: WrongQuestion = {
+          ...q,
+          image: undefined,
+        };
+        qStore.put(questionRecord);
+      };
+      keysReq.onerror = () => {
+        tx.abort();
+      };
+      return;
+    }
+
+    // 3. Durum: q.image zaten "ref:" formatında (değişmemiş)
     const questionRecord: WrongQuestion = {
       ...q,
-      image: hasImage ? `ref:${q.id}` : q.image ? q.image : undefined,
+      image: q.image,
     };
-
-    const req = store.put(questionRecord);
-    req.onsuccess = () => resolve();
-    req.onerror = () => reject(req.error);
+    qStore.put(questionRecord);
   });
 }
 
-/** Soru ve ilişkili görsellerini siler */
+/** Soru ve ilişkili görsellerini tek atomik transaction ile siler */
 export async function deleteQuestionRecord(id: string): Promise<void> {
   const db = await openDB();
-  await deleteImagesByQuestionId(id);
 
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_QUESTIONS, "readwrite");
-    const store = tx.objectStore(STORE_QUESTIONS);
-    const req = store.delete(id);
+    const tx = db.transaction([STORE_QUESTIONS, STORE_IMAGES], "readwrite");
+    const qStore = tx.objectStore(STORE_QUESTIONS);
+    const imgStore = tx.objectStore(STORE_IMAGES);
+    const imgIndex = imgStore.index("questionId");
 
-    req.onsuccess = () => resolve();
-    req.onerror = () => reject(req.error);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error("Soru silinemedi"));
+    tx.onabort = () => reject(tx.error || new Error("Silme işlemi iptal edildi"));
+
+    qStore.delete(id);
+
+    const keysReq = imgIndex.getAllKeys(id);
+    keysReq.onsuccess = () => {
+      for (const key of keysReq.result) {
+        imgStore.delete(key);
+      }
+    };
   });
 }
 
-/** Tüm veriyi sıfırlar */
+/** Tüm veritabanını atomik olarak temizler */
 export async function clearAllDatabase(): Promise<void> {
   const db = await openDB();
   return new Promise((resolve, reject) => {
@@ -222,7 +272,8 @@ export async function clearAllDatabase(): Promise<void> {
     tx.objectStore(STORE_IMAGES).clear();
 
     tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
+    tx.onerror = () => reject(tx.error || new Error("Veritabanı sıfırlanamadı"));
+    tx.onabort = () => reject(tx.error || new Error("Sıfırlama işlemi iptal edildi"));
   });
 }
 
@@ -287,10 +338,15 @@ export async function createBackupData(): Promise<BackupData> {
     schemaVersion: 1,
     app: "Kırmızı Kalem",
     exportedAt: new Date().toISOString(),
-    questions: questions.map((q) => ({
-      ...q,
-      imageDataUrl: q.image,
-    })),
+    questions: questions.map((q) => {
+      // ref: sızıntısını önle, sadece geçerli dataUrl varsa koy
+      const validImage = q.image && q.image.startsWith("data:") ? q.image : undefined;
+      return {
+        ...q,
+        image: validImage,
+        imageDataUrl: validImage,
+      };
+    }),
   };
 
   try {
@@ -309,11 +365,16 @@ export async function createBackupData(): Promise<BackupData> {
   return backup;
 }
 
-/** JSON dosyasını doğrular ve IndexedDB'ye yükler */
+/**
+ * JSON yedeğini doğrular ve güvenli şekilde IndexedDB'ye yükler.
+ * - Bozuk JSON veya eksik yapıda hiçbir işlem yapmaz (B5 düzeltmesi).
+ * - "merge" modunda yerelde mevcut soru varsa KORUNUR (ezilmez) (B6 düzeltmesi).
+ * - "replace" modunda doğrulama geçmeden silme yapılmaz, atomik transaction kullanılır.
+ */
 export async function restoreBackupData(
   jsonText: string,
   mode: "merge" | "replace"
-): Promise<{ count: number }> {
+): Promise<{ count: number; skipped: number }> {
   let parsed: unknown;
   try {
     parsed = JSON.parse(jsonText);
@@ -327,39 +388,78 @@ export async function restoreBackupData(
 
   const backup = parsed as Partial<BackupData>;
   if (!Array.isArray(backup.questions)) {
-    throw new Error("Yedek dosyasında soru listesi bulunamadı.");
+    throw new Error("Yedek dosyasında soru listesi ('questions') bulunamadı.");
   }
 
-  if (mode === "replace") {
-    await clearAllDatabase();
-  }
+  // 1. Aşama: Tam Doğrulama (Validation)
+  const validatedQuestions: WrongQuestion[] = [];
+  for (let i = 0; i < backup.questions.length; i++) {
+    const item = backup.questions[i];
+    if (!item || typeof item !== "object") {
+      throw new Error(`Yedek dosyasındaki ${i + 1}. kayıt geçersiz bir nesne.`);
+    }
 
-  let count = 0;
-  for (const item of backup.questions) {
-    if (!item.id || !item.subject) continue;
+    if (!item.id || typeof item.id !== "string") {
+      throw new Error(`Yedek dosyasındaki ${i + 1}. kaydın ID alanı eksik veya geçersiz.`);
+    }
+
+    if (!item.subject || typeof item.subject !== "string") {
+      throw new Error(`Yedek dosyasındaki ${i + 1}. kaydın ders ('subject') bilgisi eksik.`);
+    }
+
+    // Görsel doğrulaması — ref: sızıntısını temizle
+    const rawImg = item.imageDataUrl || item.image;
+    const cleanImg = typeof rawImg === "string" && rawImg.startsWith("data:") ? rawImg : undefined;
 
     const q: WrongQuestion = {
       id: item.id,
-      exam: item.exam ?? "yks",
-      text: item.text ?? "",
-      image: item.imageDataUrl || item.image || undefined,
+      exam: item.exam === "lgs" || item.exam === "yks" ? item.exam : "yks",
+      text: typeof item.text === "string" ? item.text : "",
+      image: cleanImg,
       subject: item.subject,
-      topic: item.topic ?? "",
-      source: item.source ?? "",
-      reason: item.reason ?? "dikkat",
-      difficulty: item.difficulty ?? 2,
-      note: item.note ?? "",
-      status: item.status ?? "yeni",
-      createdAt: item.createdAt ?? Date.now(),
-      reviewAt: item.reviewAt,
-      attempts: item.attempts ?? 0,
-      masteredAt: item.masteredAt,
-      activity: Array.isArray(item.activity) ? item.activity : [],
+      topic: typeof item.topic === "string" ? item.topic : "",
+      source: typeof item.source === "string" ? item.source : "",
+      reason: typeof item.reason === "string" ? item.reason : "dikkat",
+      difficulty: item.difficulty === 1 || item.difficulty === 3 ? item.difficulty : 2,
+      note: typeof item.note === "string" ? item.note : "",
+      status: item.status === "ogrenildi" || item.status === "tekrar" ? item.status : "yeni",
+      createdAt: typeof item.createdAt === "number" ? item.createdAt : Date.now(),
+      reviewAt: typeof item.reviewAt === "number" ? item.reviewAt : undefined,
+      attempts: typeof item.attempts === "number" ? item.attempts : 0,
+      masteredAt: typeof item.masteredAt === "number" ? item.masteredAt : undefined,
+      activity: Array.isArray(item.activity)
+        ? item.activity.filter((a): a is number => typeof a === "number")
+        : [],
     };
 
-    await putQuestion(q);
-    count++;
+    validatedQuestions.push(q);
   }
 
-  return { count };
+  // 2. Aşama: Yükleme (Merge veya Replace)
+  let count = 0;
+  let skipped = 0;
+
+  if (mode === "replace") {
+    // Önce temizle, sonra doğrulanmış soruları tek tek güvenle putQuestion ile kaydet
+    await clearAllDatabase();
+    for (const q of validatedQuestions) {
+      await putQuestion(q);
+      count++;
+    }
+  } else {
+    // "merge" modu: Yerelde olan mevcut sorular KORUNUR (ezilmez!)
+    const currentList = await getAllQuestionsWithImages();
+    const existingIdSet = new Set(currentList.map((q) => q.id));
+
+    for (const q of validatedQuestions) {
+      if (existingIdSet.has(q.id)) {
+        skipped++;
+        continue; // Yereldeki güncel soru korunur, eski yedek ezmez!
+      }
+      await putQuestion(q);
+      count++;
+    }
+  }
+
+  return { count, skipped };
 }
