@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { WrongQuestion, getNextReviewInterval, dayKey } from "../types";
 import {
   getAllQuestionsWithImages,
@@ -20,12 +20,64 @@ export function useWrongStore() {
   const [loading, setLoading] = useState(true);
   const [storageError, setStorageError] = useState<string | null>(null);
 
+  // Soru bazında sıralı işlem kuyruğu ve hafıza haritası (eşzamanlı güncelleme yarışlarını ve bayat state'i önler)
+  const questionQueues = useRef<Map<string, Promise<any>>>(new Map());
+  const latestQuestionsRef = useRef<Map<string, WrongQuestion>>(new Map());
+
+  // En güncel soru nesnesini getiren yardımcı (önce kuyruk hafızasına, yoksa state'e bakar)
+  const getLatestQuestion = (id: string): WrongQuestion | undefined => {
+    return latestQuestionsRef.current.get(id) || questions.find((q) => q.id === id);
+  };
+
+  // Bir soru üzerinde işlemleri sıraya sokarak çalıştıran mekanizma
+  const runSequentially = <T>(
+    id: string,
+    transform: (current: WrongQuestion) => Promise<WrongQuestion> | WrongQuestion
+  ): Promise<WrongQuestion | undefined> => {
+    const prevPromise = questionQueues.current.get(id) || Promise.resolve();
+
+    const currentPromise = prevPromise
+      .catch(() => {}) // Önceki işlem hata verse bile sıradaki işlem zinciri kopmasın
+      .then(async () => {
+        const current = getLatestQuestion(id);
+        if (!current) return undefined;
+
+        const updated = await transform(current);
+
+        // 1. Veritabanına yaz
+        await putQuestion(updated);
+
+        // 2. En güncel kaydı hafıza haritasına işle
+        latestQuestionsRef.current.set(id, updated);
+
+        // 3. React state'ini güncelle
+        setQuestions((prev) => prev.map((q) => (q.id === id ? updated : q)));
+        setStorageError(null);
+
+        return updated;
+      });
+
+    // Kuyruğu güncelle; işlem bittiğinde kuyruk zinciri kendini temizlesin
+    const cleanupPromise = currentPromise.finally(() => {
+      if (questionQueues.current.get(id) === cleanupPromise) {
+        questionQueues.current.delete(id);
+      }
+    });
+    questionQueues.current.set(id, cleanupPromise);
+
+    return currentPromise;
+  };
+
   // İlk yükleme ve gerekirse localStorage'dan migration
   const loadInitialData = useCallback(async () => {
     try {
       setLoading(true);
       await migrateFromLocalStorageIfNeeded();
       const list = await getAllQuestionsWithImages();
+      latestQuestionsRef.current.clear();
+      for (const q of list) {
+        latestQuestionsRef.current.set(q.id, q);
+      }
       setQuestions(list);
       setStorageError(null);
     } catch (err) {
@@ -33,6 +85,10 @@ export function useWrongStore() {
       // Migration hatası olsa bile IndexedDB'deki mevcut soruları yüklemeyi dene (B11 düzeltmesi)
       try {
         const fallbackList = await getAllQuestionsWithImages();
+        latestQuestionsRef.current.clear();
+        for (const q of fallbackList) {
+          latestQuestionsRef.current.set(q.id, q);
+        }
         setQuestions(fallbackList);
       } catch {
         setStorageError("Veritabanı başlatılamadı veya veriler yüklenemedi.");
@@ -59,6 +115,7 @@ export function useWrongStore() {
     try {
       // Önce veritabanına yaz, başarılı olursa state'e ekle (B10 hayalet kayıt engeli)
       await putQuestion(q);
+      latestQuestionsRef.current.set(q.id, q);
       setQuestions((prev) => [q, ...prev]);
       setStorageError(null);
       return q;
@@ -70,15 +127,11 @@ export function useWrongStore() {
   };
 
   const updateQuestion = async (id: string, patch: Partial<WrongQuestion>) => {
-    const existing = questions.find((q) => q.id === id);
-    if (!existing) return;
-
-    const updated: WrongQuestion = { ...existing, ...patch };
-
     try {
-      await putQuestion(updated);
-      setQuestions((prev) => prev.map((q) => (q.id === id ? updated : q)));
-      setStorageError(null);
+      await runSequentially(id, (current) => ({
+        ...current,
+        ...patch,
+      }));
     } catch (err) {
       console.error("[Kırmızı Kalem] Soru güncellenirken IndexedDB hatası:", err);
       setStorageError("Veri kaydedilemedi. Cihaz depolama alanını kontrol edin ve tekrar deneyin.");
@@ -87,14 +140,30 @@ export function useWrongStore() {
   };
 
   const removeQuestion = async (id: string): Promise<WrongQuestion | undefined> => {
-    const removed = questions.find((q) => q.id === id);
-    if (!removed) return undefined;
+    const prevPromise = questionQueues.current.get(id) || Promise.resolve();
+
+    const currentPromise = prevPromise
+      .catch(() => {})
+      .then(async () => {
+        const removed = getLatestQuestion(id);
+        if (!removed) return undefined;
+
+        await deleteQuestionRecord(id);
+        latestQuestionsRef.current.delete(id);
+        setQuestions((prev) => prev.filter((q) => q.id !== id));
+        setStorageError(null);
+        return removed;
+      });
+
+    const cleanupPromise = currentPromise.finally(() => {
+      if (questionQueues.current.get(id) === cleanupPromise) {
+        questionQueues.current.delete(id);
+      }
+    });
+    questionQueues.current.set(id, cleanupPromise);
 
     try {
-      await deleteQuestionRecord(id);
-      setQuestions((prev) => prev.filter((q) => q.id !== id));
-      setStorageError(null);
-      return removed;
+      return await currentPromise;
     } catch (err) {
       console.error("[Kırmızı Kalem] Soru silinirken IndexedDB hatası:", err);
       setStorageError("Soru silinemedi. Lütfen tekrar deneyin.");
@@ -105,6 +174,7 @@ export function useWrongStore() {
   const restoreQuestion = async (q: WrongQuestion) => {
     try {
       await putQuestion(q);
+      latestQuestionsRef.current.set(q.id, q);
       setQuestions((prev) => {
         if (prev.some((x) => x.id === q.id)) return prev;
         return [q, ...prev].sort((a, b) => b.createdAt - a.createdAt);
@@ -117,77 +187,65 @@ export function useWrongStore() {
   };
 
   const masterQuestion = async (id: string) => {
-    const existing = questions.find((q) => q.id === id);
-    if (!existing) return;
-
-    const now = Date.now();
-    const updated: WrongQuestion = {
-      ...existing,
-      status: "ogrenildi",
-      masteredAt: now,
-      reviewAt: undefined,
-      activity: [...existing.activity, now],
-    };
-
     try {
-      await putQuestion(updated);
-      setQuestions((prev) => prev.map((q) => (q.id === id ? updated : q)));
-      setStorageError(null);
+      await runSequentially(id, (current) => {
+        const now = Date.now();
+        return {
+          ...current,
+          status: "ogrenildi",
+          masteredAt: now,
+          reviewAt: undefined,
+          activity: [...current.activity, now],
+        };
+      });
     } catch (err) {
       console.error("[Kırmızı Kalem] Öğrenildi durumu kaydedilirken hata:", err);
       setStorageError("Öğrenildi durumu kaydedilemedi.");
+      throw err;
     }
   };
 
   const unmasterQuestion = async (id: string) => {
-    const existing = questions.find((q) => q.id === id);
-    if (!existing) return;
-
-    const updated: WrongQuestion = {
-      ...existing,
-      status: "tekrar",
-      masteredAt: undefined,
-      reviewAt: Date.now(),
-    };
-
     try {
-      await putQuestion(updated);
-      setQuestions((prev) => prev.map((q) => (q.id === id ? updated : q)));
-      setStorageError(null);
+      await runSequentially(id, (current) => ({
+        ...current,
+        status: "tekrar",
+        masteredAt: undefined,
+        reviewAt: Date.now(),
+      }));
     } catch (err) {
       console.error("[Kırmızı Kalem] Tekrar durumu kaydedilirken hata:", err);
       setStorageError("Tekrar durumu kaydedilemedi.");
+      throw err;
     }
   };
 
   const retryQuestion = async (id: string) => {
-    const existing = questions.find((q) => q.id === id);
-    if (!existing) return;
-
-    const now = Date.now();
-    const attempts = existing.attempts + 1;
-    const intervalDays = getNextReviewInterval(attempts, existing.difficulty ?? 2);
-    const updated: WrongQuestion = {
-      ...existing,
-      status: "tekrar",
-      attempts,
-      reviewAt: now + intervalDays * DAY,
-      activity: [...existing.activity, now],
-    };
-
     try {
-      await putQuestion(updated);
-      setQuestions((prev) => prev.map((q) => (q.id === id ? updated : q)));
-      setStorageError(null);
+      await runSequentially(id, (current) => {
+        const now = Date.now();
+        const attempts = current.attempts + 1;
+        const intervalDays = getNextReviewInterval(attempts, current.difficulty ?? 2);
+        return {
+          ...current,
+          status: "tekrar",
+          attempts,
+          reviewAt: now + intervalDays * DAY,
+          activity: [...current.activity, now],
+        };
+      });
     } catch (err) {
       console.error("[Kırmızı Kalem] Tekrar aralığı kaydedilirken hata:", err);
       setStorageError("Tekrar kaydedilemedi.");
+      throw err;
     }
   };
 
   const clearAll = async () => {
     try {
       await clearAllDatabase();
+      latestQuestionsRef.current.clear();
+      questionQueues.current.clear();
       setQuestions([]);
       setStorageError(null);
     } catch (err) {

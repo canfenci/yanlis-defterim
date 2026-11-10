@@ -80,6 +80,10 @@ export default function AddSheet({ open, initial, onClose, onSave }: Props) {
   };
 
   const submit = () => {
+    if (busyImg) {
+      toast("Fotoğraf işleniyor, lütfen bekleyin...", { tone: "pen" });
+      return;
+    }
     const errs = {
       subject: !subject,
       content: !text.trim() && !image,
@@ -409,11 +413,25 @@ export default function AddSheet({ open, initial, onClose, onSave }: Props) {
             Vazgeç
           </button>
           <button
+            type="button"
             onClick={submit}
-            className="btn-press inline-flex items-center gap-2 rounded-xl bg-pen text-white px-5 py-2.5 text-sm font-bold shadow-md shadow-pen/30 hover:bg-pen-deep"
+            disabled={busyImg}
+            aria-busy={busyImg}
+            className={`btn-press inline-flex items-center gap-2 rounded-xl bg-pen text-white px-5 py-2.5 text-sm font-bold shadow-md shadow-pen/30 hover:bg-pen-deep transition-all ${
+              busyImg ? "opacity-50 cursor-not-allowed pointer-events-none" : ""
+            }`}
           >
-            <IconCheck className="w-4.5 h-4.5" />
-            {initial ? "Kaydet" : "Deftere ekle"}
+            {busyImg ? (
+              <>
+                <span className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />
+                İşleniyor…
+              </>
+            ) : (
+              <>
+                <IconCheck className="w-4.5 h-4.5" />
+                {initial ? "Kaydet" : "Deftere ekle"}
+              </>
+            )}
           </button>
         </div>
       </div>
