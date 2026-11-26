@@ -9,6 +9,7 @@ import {
   isDue,
 } from "../types";
 import { Store } from "../lib/store";
+import { useExamCountdowns } from "../lib/examSchedule";
 import QuestionCard from "./QuestionCard";
 import { useToast, useCountUp } from "./ui";
 import {
@@ -34,7 +35,34 @@ export default function NotebookView({ store, onAdd, onEdit, onOpenImage }: Prop
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("hepsi");
   const [subjectFilter, setSubjectFilter] = useState<string>("all");
-  const [examFilter, setExamFilter] = useState<ExamTrack | "all">("all");
+  const [examFilter, setExamFilterState] = useState<ExamTrack | "all">(() => {
+    try {
+      const saved = localStorage.getItem("yanlis-defteri:exam");
+      if (saved === "lgs" || saved === "yks") return saved;
+    } catch {
+      /* yoksay */
+    }
+    return "all";
+  });
+
+  const setExamFilter = (next: ExamTrack | "all") => {
+    setExamFilterState(next);
+    try {
+      if (next === "lgs" || next === "yks") {
+        localStorage.setItem("yanlis-defteri:exam", next);
+      }
+    } catch {
+      /* yoksay */
+    }
+  };
+
+  const countdowns = useExamCountdowns();
+  const activeCountdown =
+    examFilter === "lgs"
+      ? countdowns.lgs
+      : examFilter === "yks"
+      ? countdowns.yks
+      : null;
   const [showMastered, setShowMastered] = useState(false);
 
   const { questions } = store;
@@ -64,14 +92,7 @@ export default function NotebookView({ store, onAdd, onEdit, onOpenImage }: Prop
     []
   );
 
-  const tytDays = useMemo(() => {
-    const target = new Date("2026-06-20T09:00:00");
-    return Math.max(0, Math.ceil((target.getTime() - Date.now()) / 86_400_000));
-  }, []);
-  const lgsDays = useMemo(() => {
-    const target = new Date("2026-06-07T09:30:00");
-    return Math.max(0, Math.ceil((target.getTime() - Date.now()) / 86_400_000));
-  }, []);
+
 
   const matches = (q: WrongQuestion) => {
     const s = query.trim().toLocaleLowerCase("tr");
@@ -145,20 +166,29 @@ export default function NotebookView({ store, onAdd, onEdit, onOpenImage }: Prop
             className={`stamp border-2 transition-all btn-press ${
               examFilter === "lgs" ? "text-ink bg-hl/70 rotate-0 scale-105" : "text-ink/70 hover:text-ink"
             }`}
-            title="LGS sorularını filtrele"
+            title={`${countdowns.lgs.title} — ${countdowns.lgs.detailText} (${countdowns.lgs.dateFormatted})`}
           >
-            LGS 2026 • {lgsDays} gün
+            {countdowns.lgs.title} • {countdowns.lgs.badgeText}
           </button>
           <button
             onClick={() => setExamFilter(examFilter === "yks" ? "all" : "yks")}
             className={`stamp border-2 transition-all btn-press ${
               examFilter === "yks" ? "text-pen bg-pen-tint rotate-0 scale-105" : "text-pen/80 hover:text-pen"
             }`}
-            title="YKS sorularını filtrele"
+            title={`${countdowns.yks.title} — ${countdowns.yks.detailText} (${countdowns.yks.dateFormatted})`}
           >
-            TYT 2026 • {tytDays} gün
+            {countdowns.yks.title} • {countdowns.yks.badgeText}
           </button>
         </div>
+
+        {/* Seçili sınav türüne göre dinamik geri sayım alanı */}
+        {activeCountdown && (
+          <div className="mt-2.5 inline-flex flex-wrap items-center gap-x-2.5 gap-y-1 px-3.5 py-1.5 rounded-xl border border-ink/15 bg-white/70 backdrop-blur-xs text-xs shadow-2xs anim-fade">
+            <span className="font-mono font-bold text-pen uppercase tracking-wider">{activeCountdown.title}</span>
+            <span className="text-ink font-semibold">{activeCountdown.detailText}</span>
+            <span className="text-soft font-mono text-[11px]">• {activeCountdown.dateFormatted}</span>
+          </div>
+        )}
         <h1 className="mt-2 font-display font-extrabold text-[clamp(2rem,6vw,3.4rem)] leading-[1.05] tracking-tight">
           Kırmızı{" "}
           <span className="relative inline-block text-pen">
